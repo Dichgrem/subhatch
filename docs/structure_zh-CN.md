@@ -4,7 +4,7 @@
 subhatch/
 ├── src/
 │   ├── core.js           # 平台无关业务逻辑（路由 + 认证 + 节点/上传/导出处理）
-│   ├── shared.js         # 常量、加密、认证、存储基础函数
+│   ├── shared.js         # 常量、加密、认证、存储基础函数、sing-box 路由辅助函数
 │   ├── upstream.js       # 外部订阅同步 + CRUD
 │   ├── tokens.js         # 订阅令牌 + 作用域令牌管理
 │   ├── export.js         # Sing-box JSON 出站转换器

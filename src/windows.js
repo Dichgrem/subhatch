@@ -1,12 +1,12 @@
 /**
  * subhatch — Windows desktop sing-box config generator
- * Builds a complete config.json for the sing-box kernel on Windows.
- * Uses TUN hijack-dns mode (dns_mode: "hijack") with dns_address,
- * sets system proxy on the mixed inbound, and defaults to 127.0.0.1.
+ * Builds a complete TUN-only config.json for the sing-box kernel on Windows.
+ * Uses TUN hijack-dns mode (dns_mode: "hijack") with dns_address and
+ * defaults to 127.0.0.1.
  */
 
 import { exportSingBox } from "./export.js";
-import { int } from "./shared.js";
+import { buildCnRuleSets, buildCnSplitRules, int } from "./shared.js";
 
 const PRESETS = {
 	ipv4only_realip: {
@@ -52,7 +52,6 @@ const PRESETS = {
  * @param {string} [options.preset="ipv4only_realip"]  — "ipv4only_realip" | "ipv4only_fakeip" | "ipv4plus_realip" | "ipv4plus_fakeip"
  * @param {string} [options.selectorTag="GLOBAL"]
  * @param {number} [options.dnsPort=1053]
- * @param {number} [options.mixedPort=7890]
  * @param {string} [options.tunAddress]   — override TUN v4 addr
  * @param {string} [options.tunAddress6]  — override TUN v6 addr
  * @param {string} [options.dnsStrategy]  — override DNS strategy
@@ -71,7 +70,6 @@ export function buildWindowsConfig(nodeUrls, options = {}) {
 	const s = {
 		selectorTag: options.selectorTag || "GLOBAL",
 		dnsPort: int(options.dnsPort, 1053),
-		mixedPort: int(options.mixedPort, 7890),
 		tunAddress: options.tunAddress || def.tunAddress,
 		tunAddress6: options.tunAddress6 ?? def.tunAddress6,
 		listen: options.listen || def.listen,
@@ -119,45 +117,7 @@ export function buildWindowsConfig(nodeUrls, options = {}) {
 			auto_route: true,
 			strict_route: true,
 		},
-		{
-			type: "mixed",
-			listen: s.listen,
-			listen_port: s.mixedPort,
-			set_system_proxy: true,
-		},
 	];
-
-	// ── Route ──
-	const route = {
-		rules: [
-			{ inbound: "tun-in", port: 53, action: "hijack-dns" },
-			{ inbound: "dns-in", action: "hijack-dns" },
-			{ ip_is_private: true, outbound: "direct" },
-			{ rule_set: "geosite-cn", outbound: "direct" },
-			{ rule_set: "geoip-cn", outbound: "direct" },
-			{ action: "sniff", sniffer: ["http", "tls", "quic", "dns"] },
-		],
-		rule_set: [
-			{
-				tag: "geosite-cn",
-				type: "remote",
-				format: "binary",
-				url: "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/geo/geosite/cn.srs",
-				http_client: "rule-set-direct",
-			},
-			{
-				tag: "geoip-cn",
-				type: "remote",
-				format: "binary",
-				url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/srs/cn.srs",
-				http_client: "rule-set-direct",
-			},
-		],
-		final: s.selectorTag,
-		default_http_client: "rule-set-direct",
-		auto_detect_interface: true,
-		default_domain_resolver: "public",
-	};
 
 	const useFakeip =
 		options.fakeip === "false" || options.fakeip === "0"
@@ -165,6 +125,24 @@ export function buildWindowsConfig(nodeUrls, options = {}) {
 			: options.fakeip === "true" || options.fakeip === "1"
 				? true
 				: def.fakeip;
+
+	// ── Route ──
+	// sniff must run before domain rules, otherwise the sniffed host never
+	// reaches the rule-set matchers.
+	const route = {
+		rules: [
+			{ action: "sniff", sniffer: ["http", "tls", "quic", "dns"] },
+			{ inbound: "tun-in", port: 53, action: "hijack-dns" },
+			{ inbound: "dns-in", action: "hijack-dns" },
+			{ ip_is_private: true, outbound: "direct" },
+			...buildCnSplitRules(useFakeip),
+		],
+		rule_set: buildCnRuleSets(useFakeip),
+		final: s.selectorTag,
+		default_http_client: "rule-set-direct",
+		auto_detect_interface: true,
+		default_domain_resolver: "public",
+	};
 
 	// ── DNS ──
 	const dnsServers = [

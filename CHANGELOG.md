@@ -9,6 +9,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 - Android (SFA) config export: `GET /api/export/android` with the same 4 presets, optional per-app proxy (`includePackage` / `excludePackage`) and `overrideAndroidVpn`
 - `src/android.js` generator; Client Export dropdown now lists Kernel / Windows / Android (SFA) / Momo
+- CN split routing in every generated config (kernel / windows / android / momo): `geosite-cn` stays direct, then `resolve` and a logical `geoip-cn AND NOT geosite-geolocation-!cn` guard send a foreign domain that resolves to a CN address through the proxy instead of `direct`
+- `geosite-geolocation-!cn` rule-set (SagerNet sing-geosite, binary format, `rule-set-direct` http client) for real-DNS presets
+- Shared route helpers in `src/shared.js` (`buildCnSplitRules`, `buildCnRuleSets`) so the four generators stop drifting
+
+### Changed
+- `sniff` now runs first in the Kernel and Windows configs — domain rule-sets can only match after the host is sniffed
+- FakeIP presets keep the plain `geoip-cn → direct` rule (their destination addresses are fake, so resolving them is meaningless)
+
+### Removed
+- Mixed HTTP/SOCKS inbound from the Kernel, Windows and Android configs — every generated config is TUN only
+- `mixedPort` query parameter from `/api/export/kernel`, `/api/export/windows` and `/api/export/android`
+- `set_system_proxy` from Windows configs (it lived on the removed mixed inbound)
 
 ### Fixed
 - Removed stale `setMomoUrl()` / `setKernelUrl()` calls in the UI that threw `ReferenceError` when loading the subscription URL and rotating the token

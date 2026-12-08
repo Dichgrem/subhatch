@@ -65,6 +65,15 @@ describe("GET /api/export/momo", () => {
 		const tags = data.dns.servers.map(s => s.tag);
 		assert(tags.includes("fakeip"));
 	});
+
+	it("realip preset uses the CN split guard", async () => {
+		const { status, data } = await api("/api/export/momo?preset=ipv4only_realip", { token, baseUrl });
+		assert.equal(status, 200);
+		const rules = data.route.rules;
+		assert.equal(rules[0].action, "sniff");
+		assert(rules.some((r) => r.action === "resolve"));
+		assert(rules.some((r) => r.type === "logical" && r.outbound === "direct"));
+	});
 });
 
 describe("GET /api/export/kernel", () => {
@@ -78,6 +87,34 @@ describe("GET /api/export/kernel", () => {
 	it("refresh=0 skips upstream sync", async () => {
 		const { status } = await api("/api/export/kernel?refresh=0", { token, baseUrl });
 		assert.equal(status, 200);
+	});
+
+	it("realip preset uses the CN split guard", async () => {
+		const { status, data } = await api("/api/export/kernel?preset=ipv4only_realip", { token, baseUrl });
+		assert.equal(status, 200);
+		const rules = data.route.rules;
+		assert.equal(rules[0].action, "sniff");
+		const resolveAt = rules.findIndex((r) => r.action === "resolve");
+		assert(resolveAt > 0, "resolve runs after the direct CN domain rule");
+		assert.deepEqual(rules[resolveAt + 1], {
+			type: "logical",
+			mode: "and",
+			rules: [
+				{ rule_set: "geoip-cn" },
+				{ rule_set: "geosite-geolocation-!cn", invert: true },
+			],
+			outbound: "direct",
+		});
+		const tags = data.route.rule_set.map((r) => r.tag);
+		assert(tags.includes("geosite-geolocation-!cn"));
+	});
+
+	it("fakeip preset keeps the plain geoip-cn rule", async () => {
+		const { status, data } = await api("/api/export/kernel?preset=ipv4only_fakeip", { token, baseUrl });
+		assert.equal(status, 200);
+		assert.equal(data.route.rules.some((r) => r.action === "resolve"), false);
+		assert(data.route.rules.some((r) => r.rule_set === "geoip-cn" && r.outbound === "direct"));
+		assert.equal(data.route.rule_set.some((r) => r.tag === "geosite-geolocation-!cn"), false);
 	});
 });
 
@@ -98,12 +135,11 @@ describe("GET /api/export/windows", () => {
 		assert.equal(tun.strict_route, true);
 	});
 
-	it("mixed inbound sets system proxy", async () => {
+	it("is TUN only, without a mixed inbound", async () => {
 		const { status, data } = await api("/api/export/windows", { token, baseUrl });
 		assert.equal(status, 200);
-		const mixed = data.inbounds.find((i) => i.type === "mixed");
-		assert(mixed);
-		assert.equal(mixed.set_system_proxy, true);
+		assert(data.inbounds.some((i) => i.type === "tun"));
+		assert.equal(data.inbounds.some((i) => i.type === "mixed"), false);
 	});
 });
 
@@ -127,12 +163,11 @@ describe("GET /api/export/android", () => {
 		assert.equal(tun.auto_redirect, undefined);
 	});
 
-	it("mixed inbound does not set system proxy", async () => {
+	it("is TUN only, without a mixed inbound", async () => {
 		const { status, data } = await api("/api/export/android", { token, baseUrl });
 		assert.equal(status, 200);
-		const mixed = data.inbounds.find((i) => i.type === "mixed");
-		assert(mixed);
-		assert.equal(mixed.set_system_proxy, undefined);
+		assert(data.inbounds.some((i) => i.type === "tun"));
+		assert.equal(data.inbounds.some((i) => i.type === "mixed"), false);
 	});
 
 	it("sniff rule comes before domain rules", async () => {

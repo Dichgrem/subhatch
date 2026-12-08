@@ -254,7 +254,9 @@ The response includes:
 - `ntp`: time sync (time.apple.com:123, 30m interval)
 - `inbounds`: `dns-in` (direct:1053), `redirect-in` (redirect:7890), `tproxy-in` (tproxy:7891), `tun-in` (tun, momo device)
 - `outbounds`: all converted nodes + a `selector` outbound containing all node tags + `direct` for bypass
-- `route`: sniff → hijack-dns → private-ip → geosite-cn → geoip-cn → final to selector
+- `route`: sniff → hijack-dns → private-ip → geosite-cn → resolve → (geoip-cn ∧ ¬geosite-geolocation-!cn) → final to selector
+
+  FakeIP presets omit `resolve` and the geolocation guard and keep `geoip-cn → direct`.
 - `experimental`: cache_file (fakeip persistence) + clash_api (Yacd-meta dashboard on port 9095)
 
 ---
@@ -277,7 +279,6 @@ https://your-domain.com/api/export/kernel?token=<your_sub_token>
 | `preset`      | `ipv4only_realip`    | Preset (see below) |
 | `selectorTag` | `GLOBAL`             | Selector outbound tag name                 |
 | `dnsPort`     | 1053                 | DNS inbound port                           |
-| `mixedPort`   | 7890                 | HTTP/SOCKS mixed inbound port              |
 | `tunAddress`  | `172.19.0.1/30`      | TUN interface IPv4 address                 |
 | `tunAddress6` | —                    | TUN interface IPv6 address (auto for dual-stack) |
 | `dnsStrategy` | preset-dependent     | DNS strategy (`ipv4_only` / `prefer_ipv4`) |
@@ -307,9 +308,9 @@ Same 4 presets as momo: `ipv4only_realip`, `ipv4only_fakeip`, `ipv4plus_realip`,
 The response includes:
 - `log`: logging config (disabled: false, level: info, timestamp: true)
 - `dns`: local UDP → ali DoH → Google DoH; FakeIP server + A/AAAA rules if preset enables it
-- `inbounds`: `dns-in` (direct:1053), `tun-in` (tun, stun device, auto_route), `mixed` (HTTP/SOCKS proxy)
+- `inbounds`: `dns-in` (direct:1053), `tun-in` (tun, stun device, auto_route)
 - `outbounds`: all converted nodes + a `selector` outbound containing all node tags + `direct` for bypass
-- `route`: hijack-dns → private-ip → geosite-cn → geoip-cn → sniff → final to selector; auto_detect_interface
+- `route`: sniff → hijack-dns → private-ip → geosite-cn → resolve → (geoip-cn ∧ ¬geosite-geolocation-!cn) → final to selector; auto_detect_interface
 - `experimental`: cache_file + clash_api (Yacd-meta dashboard on port 9191)
 
 ---
@@ -344,8 +345,8 @@ Same 4 presets as the other platforms: `ipv4only_realip`, `ipv4only_fakeip`, `ip
 
 Same shape as `/api/export/kernel`. The response includes:
 - `log`, `dns`, `outbounds`, `http_clients`: same as `/api/export/windows`
-- `inbounds`: `dns-in` (direct:1053), `tun-in` (tun, no `interface_name`, `auto_route` + `strict_route`), `mixed` (7890, no `set_system_proxy`)
-- `route`: sniff → hijack-dns → private-ip → geosite-cn → geoip-cn → final to selector; `auto_detect_interface`
+- `inbounds`: `dns-in` (direct:1053), `tun-in` (tun, no `interface_name`, `auto_route` + `strict_route`)
+- `route`: sniff → hijack-dns → private-ip → geosite-cn → resolve → (geoip-cn ∧ ¬geosite-geolocation-!cn) → final to selector; `auto_detect_interface`
 - `experimental`: cache_file (`cache.db`) + clash_api (Yacd-meta dashboard on port 9090)
 
 ---

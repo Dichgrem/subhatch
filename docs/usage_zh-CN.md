@@ -88,7 +88,9 @@ https://你的域名/api/export/momo?token=<sub_token>&preset=ipv4only_realip
 - `ntp`：时间同步（time.apple.com）
 - `inbounds`：dns-in（1053）、redirect-in（7890）、tproxy-in（7891）、tun-in（momo 接口）
 - `outbounds`：所有节点 + GLOBAL selector + direct
-- `route`：嗅探 → 劫持 DNS → 私有 IP 直连 → geosite-cn → geoip-cn → selector
+- `route`：嗅探 → 劫持 DNS → 私有 IP 直连 → geosite-cn → resolve →（geoip-cn ∧ ¬geosite-geolocation-!cn）→ selector
+
+  FakeIP 预设省略 `resolve` 和 geolocation 守卫，仍用 `geoip-cn → direct`：目标是假 IP，解析没有意义。
 - `experimental`：cache_file + clash_api（Yacd-meta 面板，端口 9095）
 
 ---
@@ -103,7 +105,6 @@ https://你的域名/api/export/momo?token=<sub_token>&preset=ipv4only_realip
 |------|------|--------|
 | redirect-in | 有 | 无 |
 | tproxy-in | 有 | 无 |
-| mixed 入站 | 无 | 有（7890，HTTP/SOCKS） |
 | TUN auto_route | 否 | 是 |
 | TUN 接口名 | `momo` | `stun` |
 | TUN IPv4 | 172.31.0.1/30 | 172.19.0.1/30 |
@@ -123,7 +124,7 @@ https://你的域名/api/export/kernel?token=<sub_token>&preset=ipv4only_realip
 
 在 **Client** 平台下拉中选择 **Windows**。用于生成 Windows 桌面上 sing-box 的完整 `config.json`。
 
-同样 4 种预设。与 Kernel 的区别：mixed 入站 `set_system_proxy: true`、`strict_route: true`、Clash API 端口 9090、相对路径 `cache.db`。
+同样 4 种预设。与 Kernel 的区别：`strict_route: true`、Clash API 端口 9090、相对路径 `cache.db`。
 
 链接格式：
 
@@ -142,8 +143,6 @@ https://你的域名/api/export/windows?token=<sub_token>&preset=ipv4only_realip
 | 特性 | Windows | Android (SFA) |
 |------|---------|---------------|
 | TUN 接口名 | `stun` | 省略（由 Android VpnService 托管）|
-| mixed 系统代理 | `set_system_proxy: true` | 不设置，交给 TUN |
-| route 规则顺序 | sniff 在最后 | sniff 在最前（域名规则需要先嗅探）|
 | 分应用代理 | — | `include_package` / `exclude_package` |
 | Clash API 端口 | 9090 | 9090 |
 
@@ -166,8 +165,8 @@ https://你的域名/api/export/android?token=<sub_token>&preset=ipv4only_realip
 ### 生成的配置包含
 
 - `log`、`dns`、`outbounds`、`http_clients`：与 Windows 相同
-- `inbounds`：dns-in（1053）、tun-in（VpnService，`auto_route` + `strict_route`）、mixed（7890）
-- `route`：嗅探 → 劫持 DNS → 私有 IP 直连 → geosite-cn → geoip-cn → selector
+- `inbounds`：dns-in（1053）、tun-in（VpnService，`auto_route` + `strict_route`）
+- `route`：嗅探 → 劫持 DNS → 私有 IP 直连 → geosite-cn → resolve →（geoip-cn ∧ ¬geosite-geolocation-!cn）→ selector
 - `experimental`：cache_file（`cache.db`）+ clash_api（Yacd-meta 面板，端口 9090）
 
 ---

@@ -328,3 +328,71 @@ export function getSessionToken(req) {
 	const m = cookie.match(/session=([^;]+)/);
 	return m ? m[1] : null;
 }
+
+// ── sing-box route helpers ──
+// Rule evaluation is top-down and `sniff` / `resolve` are non-final actions:
+// sniff must run before domain rules (it fills in the sniffed host), and
+// resolve must run before IP rules that need the addresses of a domain
+// destination. See sing-box docs: configuration/route/rule_action.
+export const SING_BOX_RULE_SETS = {
+	geositeCn: {
+		tag: "geosite-cn",
+		type: "remote",
+		format: "binary",
+		url: "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/geo/geosite/cn.srs",
+		http_client: "rule-set-direct",
+	},
+	geoipCn: {
+		tag: "geoip-cn",
+		type: "remote",
+		format: "binary",
+		url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/srs/cn.srs",
+		http_client: "rule-set-direct",
+	},
+	geositeGeolocationNotCn: {
+		tag: "geosite-geolocation-!cn",
+		type: "remote",
+		format: "binary",
+		url: "https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-geolocation-!cn.srs",
+		http_client: "rule-set-direct",
+	},
+};
+
+/**
+ * CN split rules, after the private-IP rule.
+ * Direct only for CN IPs that are not a non-CN domain, so a foreign domain
+ * that resolves to a CN CDN address still goes through the proxy.
+ * FakeIP presets keep the plain `geoip-cn` rule: their destination addresses
+ * are fake, so resolving them is meaningless.
+ * @param {boolean} useFakeip
+ */
+export function buildCnSplitRules(useFakeip) {
+	const rules = [{ rule_set: "geosite-cn", outbound: "direct" }];
+	if (useFakeip) {
+		rules.push({ rule_set: "geoip-cn", outbound: "direct" });
+		return rules;
+	}
+	rules.push(
+		{ action: "resolve" },
+		{
+			type: "logical",
+			mode: "and",
+			rules: [
+				{ rule_set: "geoip-cn" },
+				{ rule_set: "geosite-geolocation-!cn", invert: true },
+			],
+			outbound: "direct",
+		},
+	);
+	return rules;
+}
+
+/**
+ * Rule-set list backing `buildCnSplitRules`.
+ * @param {boolean} useFakeip
+ */
+export function buildCnRuleSets(useFakeip) {
+	const sets = [SING_BOX_RULE_SETS.geositeCn, SING_BOX_RULE_SETS.geoipCn];
+	if (!useFakeip) sets.unshift(SING_BOX_RULE_SETS.geositeGeolocationNotCn);
+	return sets;
+}

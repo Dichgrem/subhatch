@@ -246,7 +246,9 @@ https://your-domain.com/api/export/momo?token=<你的订阅token>
 - `ntp`：时间同步（time.apple.com:123，每 30 分钟）
 - `inbounds`：DNS 入站 + Redirect + TPROXY + TUN 入站
 - `outbounds`：所有转换后的节点 + 一个 `selector`（含所有节点 + `direct`）
-- `route`：嗅探 → 劫持 DNS → 私有 IP 直连 → geosite-cn → geoip-cn → 最终走选择器
+- `route`：嗅探 → 劫持 DNS → 私有 IP 直连 → geosite-cn → resolve →（geoip-cn ∧ ¬geosite-geolocation-!cn）→ 最终走选择器
+
+  FakeIP 预设省略 `resolve` 和 geolocation 守卫，仍用 `geoip-cn → direct`。
 - `experimental`：缓存文件（FakeIP 持久化）+ Clash API（基于 Yacd-meta 面板，端口 9095）
 
 ---
@@ -269,7 +271,6 @@ https://your-domain.com/api/export/kernel?token=<你的订阅token>
 | `preset`     | `ipv4only_realip`    | 预设（同 momo 四种预设）              |
 | `selectorTag`| `GLOBAL`             | 选择器出站标签名                       |
 | `dnsPort`    | 1053                 | DNS 入站端口                          |
-| `mixedPort`  | 7890                 | HTTP/SOCKS 混合入站端口               |
 | `tunAddress` | `172.19.0.1/30`      | TUN 接口 IPv4 地址                    |
 | `tunAddress6`| —                    | TUN 接口 IPv6 地址（双栈预设自动）     |
 | `dnsStrategy`| 由预设决定            | DNS 策略                              |
@@ -287,7 +288,7 @@ https://your-domain.com/api/export/kernel?token=<你的订阅token>
 
 与 momo 结构相同，差异如下：
 - `dns`：加 `?fakeip=true` 可覆盖预设启用 FakeIP
-- `inbounds`：无 redirect-in / tproxy-in；有 `mixed`（HTTP/SOCKS 代理）；TUN 开启 auto_route
+- `inbounds`：无 redirect-in / tproxy-in；TUN 开启 auto_route
 - `route`：启用 `auto_detect_interface`；无 NTP
 - `experimental`：Clash API 端口 9191；缓存路径 `/var/lib/sing-box/cache.db`
 
@@ -323,8 +324,8 @@ https://你的域名/api/export/android?token=<你的订阅token>
 
 结构与 `/api/export/kernel` 相同，差异如下：
 - `log`、`dns`、`outbounds`、`http_clients`：与 Windows 相同
-- `inbounds`：`dns-in`（direct:1053）、`tun-in`（tun，无 `interface_name`，`auto_route` + `strict_route`）、`mixed`（7890，无 `set_system_proxy`）
-- `route`：sniff → hijack-dns → 私有 IP → geosite-cn → geoip-cn → final selector；启用 `auto_detect_interface`
+- `inbounds`：`dns-in`（direct:1053）、`tun-in`（tun，无 `interface_name`，`auto_route` + `strict_route`）
+- `route`：sniff → hijack-dns → 私有 IP → geosite-cn → resolve →（geoip-cn ∧ ¬geosite-geolocation-!cn）→ final selector；启用 `auto_detect_interface`
 - `experimental`：cache_file（`cache.db`）+ clash_api（Yacd-meta 面板，端口 9090）
 
 ---

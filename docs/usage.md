@@ -88,7 +88,9 @@ https://your-domain.com/api/export/momo?token=<sub_token>&preset=ipv4only_realip
 - `ntp`: time sync (time.apple.com)
 - `inbounds`: dns-in (1053), redirect-in (7890), tproxy-in (7891), tun-in (momo device)
 - `outbounds`: all nodes + GLOBAL selector + direct
-- `route`: sniff → hijack-dns → private-ip → geosite-cn → geoip-cn → selector
+- `route`: sniff → hijack-dns → private-ip → geosite-cn → resolve → (geoip-cn ∧ ¬geosite-geolocation-!cn) → selector
+
+  FakeIP presets omit `resolve` and the geolocation guard and keep `geoip-cn → direct`: their destination addresses are fake, so resolving them is meaningless.
 - `experimental`: cache_file + clash_api (Yacd-meta dashboard, port 9095)
 
 ---
@@ -103,7 +105,6 @@ Same 4 presets as Momo. Key differences:
 |---------|------|--------|
 | redirect-in | Yes | No |
 | tproxy-in | Yes | No |
-| mixed inbound | No | Yes (7890, HTTP/SOCKS) |
 | TUN auto_route | No | Yes |
 | TUN interface | `momo` | `stun` |
 | TUN IPv4 | 172.31.0.1/30 | 172.19.0.1/30 |
@@ -123,7 +124,7 @@ https://your-domain.com/api/export/kernel?token=<sub_token>&preset=ipv4only_real
 
 Select **Windows** in the **Client** platform dropdown. Generates a complete `config.json` for sing-box on Windows desktop.
 
-Same 4 presets as Kernel. Differences from Kernel: `set_system_proxy: true` on the mixed inbound, `strict_route: true`, Clash API on port 9090, and a relative `cache.db`.
+Same 4 presets as Kernel. Differences from Kernel: `strict_route: true`, Clash API on port 9090, and a relative `cache.db`.
 
 URL format:
 
@@ -142,8 +143,6 @@ Same 4 presets as the other platforms. Key differences from Windows:
 | Feature | Windows | Android (SFA) |
 |---------|---------|---------------|
 | TUN interface name | `stun` | omitted (Android VpnService owns the device) |
-| Mixed inbound system proxy | `set_system_proxy: true` | not set — TUN handles routing |
-| Route rule order | sniff last | sniff first (domain rules need the sniffed host) |
 | Per-app proxy | — | `include_package` / `exclude_package` |
 | Clash API port | 9090 | 9090 |
 
@@ -166,8 +165,8 @@ Per-app proxy can also be overridden from SFA's own "Overrides" settings.
 ### Generated Config Includes
 
 - `log`, `dns`, `outbounds`, `http_clients`: same as Windows
-- `inbounds`: dns-in (1053), tun-in (VpnService, `auto_route` + `strict_route`), mixed (7890)
-- `route`: sniff → hijack-dns → private-ip → geosite-cn → geoip-cn → selector
+- `inbounds`: dns-in (1053), tun-in (VpnService, `auto_route` + `strict_route`)
+- `route`: sniff → hijack-dns → private-ip → geosite-cn → resolve → (geoip-cn ∧ ¬geosite-geolocation-!cn) → selector
 - `experimental`: cache_file (`cache.db`) + clash_api (Yacd-meta dashboard, port 9090)
 
 ---

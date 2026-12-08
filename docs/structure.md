@@ -4,7 +4,7 @@
 subhatch/
 ├── src/
 │   ├── core.js           # Platform-agnostic business logic (router + auth + node/upload/export handlers)
-│   ├── shared.js         # Constants, crypto helpers, auth, storage primitives
+│   ├── shared.js         # Constants, crypto helpers, auth, storage primitives, sing-box route helpers
 │   ├── upstream.js       # External subscription sync + CRUD
 │   ├── tokens.js         # Subscription token + scoped token management
 │   ├── export.js         # Sing-box JSON outbound converter

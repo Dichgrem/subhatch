@@ -6,7 +6,7 @@
  */
 
 import { exportSingBox } from "./export.js";
-import { int } from "./shared.js";
+import { buildCnRuleSets, buildCnSplitRules, int } from "./shared.js";
 
 const PRESETS = {
 	ipv4only_realip: {
@@ -131,42 +131,28 @@ export function buildMomoConfig(nodeUrls, options = {}) {
 		},
 	];
 
-	// ── Route ──
-	const route = {
-		rules: [
-			{ action: "sniff", sniffer: ["http", "tls", "quic", "dns"] },
-			{ inbound: "dns-in", action: "hijack-dns" },
-			{ ip_is_private: true, outbound: "direct" },
-			{ rule_set: "geosite-cn", outbound: "direct" },
-			{ rule_set: "geoip-cn", outbound: "direct" },
-		],
-		rule_set: [
-			{
-				tag: "geosite-cn",
-				type: "remote",
-				format: "binary",
-				url: "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/geo/geosite/cn.srs",
-				http_client: "rule-set-direct",
-			},
-			{
-				tag: "geoip-cn",
-				type: "remote",
-				format: "binary",
-				url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/srs/cn.srs",
-				http_client: "rule-set-direct",
-			},
-		],
-		final: s.selectorTag,
-		default_http_client: "rule-set-direct",
-		default_domain_resolver: "public",
-	};
-
 	const useFakeip =
 		options.fakeip === "false" || options.fakeip === "0"
 			? false
 			: options.fakeip === "true" || options.fakeip === "1"
 				? true
 				: def.fakeip;
+
+	// ── Route ──
+	// sniff must run before domain rules, otherwise the sniffed host never
+	// reaches the rule-set matchers.
+	const route = {
+		rules: [
+			{ action: "sniff", sniffer: ["http", "tls", "quic", "dns"] },
+			{ inbound: "dns-in", action: "hijack-dns" },
+			{ ip_is_private: true, outbound: "direct" },
+			...buildCnSplitRules(useFakeip),
+		],
+		rule_set: buildCnRuleSets(useFakeip),
+		final: s.selectorTag,
+		default_http_client: "rule-set-direct",
+		default_domain_resolver: "public",
+	};
 
 	// ── DNS ──
 	const dnsServers = [

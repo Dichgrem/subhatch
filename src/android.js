@@ -6,7 +6,7 @@
  */
 
 import { exportSingBox } from "./export.js";
-import { int } from "./shared.js";
+import { buildCnRuleSets, buildCnSplitRules, int } from "./shared.js";
 
 const PRESETS = {
 	ipv4only_realip: {
@@ -62,7 +62,6 @@ function parsePackages(val) {
  * @param {string} [options.preset="ipv4only_realip"]  — "ipv4only_realip" | "ipv4only_fakeip" | "ipv4plus_realip" | "ipv4plus_fakeip"
  * @param {string} [options.selectorTag="GLOBAL"]
  * @param {number} [options.dnsPort=1053]
- * @param {number} [options.mixedPort=7890]
  * @param {string} [options.tunAddress]   — override TUN v4 addr
  * @param {string} [options.tunAddress6]  — override TUN v6 addr
  * @param {string} [options.dnsStrategy]  — override DNS strategy
@@ -83,7 +82,6 @@ export function buildAndroidConfig(nodeUrls, options = {}) {
 	const s = {
 		selectorTag: options.selectorTag || "GLOBAL",
 		dnsPort: int(options.dnsPort, 1053),
-		mixedPort: int(options.mixedPort, 7890),
 		tunAddress: options.tunAddress || def.tunAddress,
 		tunAddress6: options.tunAddress6 ?? def.tunAddress6,
 		listen: options.listen || def.listen,
@@ -138,12 +136,14 @@ export function buildAndroidConfig(nodeUrls, options = {}) {
 	const inbounds = [
 		{ tag: "dns-in", type: "direct", listen: s.listen, listen_port: s.dnsPort },
 		tunInbound,
-		{
-			type: "mixed",
-			listen: s.listen,
-			listen_port: s.mixedPort,
-		},
 	];
+
+	const useFakeip =
+		options.fakeip === "false" || options.fakeip === "0"
+			? false
+			: options.fakeip === "true" || options.fakeip === "1"
+				? true
+				: def.fakeip;
 
 	// ── Route ──
 	// sniff must run before domain rules, otherwise geosite-cn can never match.
@@ -153,25 +153,9 @@ export function buildAndroidConfig(nodeUrls, options = {}) {
 			{ inbound: "tun-in", port: 53, action: "hijack-dns" },
 			{ inbound: "dns-in", action: "hijack-dns" },
 			{ ip_is_private: true, outbound: "direct" },
-			{ rule_set: "geosite-cn", outbound: "direct" },
-			{ rule_set: "geoip-cn", outbound: "direct" },
+			...buildCnSplitRules(useFakeip),
 		],
-		rule_set: [
-			{
-				tag: "geosite-cn",
-				type: "remote",
-				format: "binary",
-				url: "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/geo/geosite/cn.srs",
-				http_client: "rule-set-direct",
-			},
-			{
-				tag: "geoip-cn",
-				type: "remote",
-				format: "binary",
-				url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/srs/cn.srs",
-				http_client: "rule-set-direct",
-			},
-		],
+		rule_set: buildCnRuleSets(useFakeip),
 		final: s.selectorTag,
 		default_http_client: "rule-set-direct",
 		auto_detect_interface: true,
@@ -185,13 +169,6 @@ export function buildAndroidConfig(nodeUrls, options = {}) {
 	) {
 		route.override_android_vpn = true;
 	}
-
-	const useFakeip =
-		options.fakeip === "false" || options.fakeip === "0"
-			? false
-			: options.fakeip === "true" || options.fakeip === "1"
-				? true
-				: def.fakeip;
 
 	// ── DNS ──
 	const dnsServers = [

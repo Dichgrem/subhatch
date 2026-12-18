@@ -18,7 +18,7 @@ Supports **VLESS · VMess · Trojan · Shadowsocks · Hysteria2 · TUIC · AnyTL
 ## Features
 
 - **Multi-platform** — Cloudflare Workers, Node.js / Docker
-- **Web UI** — login, node CRUD, bulk paste, light/dark mode, mobile responsive
+- **Web UI** — login, node CRUD, bulk paste, light/dark mode, English/中文 switch, mobile responsive
 - **Secure admin** — session tokens, brute-force rate limiting (10 attempts / 15 min), SSRF protection
 - **Token-gated subscription** — subscription URL with secret token, scoped tokens per node set
 - **Multi-node input** — paste one or many URIs (newline/pipe-separated) or base64 subscription

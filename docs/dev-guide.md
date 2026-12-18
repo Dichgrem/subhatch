@@ -39,6 +39,7 @@ Source modules in `src/`:
 - **`windows.js`** — Windows desktop sing-box config.json generator
 - **`android.js`** — Android (SFA) sing-box config.json generator
 - **`momo.js`** — OpenWrt-momo config.json generator
+- **`i18n.js`** — Web UI localization dictionaries (en / zh)
 - **`ui.html.js`** — Web UI HTML template + inline JavaScript
 - **`css.js`** — Web UI stylesheet
 
@@ -55,3 +56,10 @@ Each adapter normalizes the platform environment and passes a standard `{ ADMIN_
 3. Normalize environment variables from the platform's native API
 4. Call `handleRequest(request, env)` from `src/core.js`
 5. Add platform config file if needed (e.g., `fly.toml`)
+
+## Adding a Language
+
+1. Add the locale to `LOCALES` in `src/i18n.js` (copy every key from `en`)
+2. Annotate static HTML with `data-i18n` / `data-i18n-title` / `data-i18n-placeholder` / `data-i18n-html`
+3. Wrap dynamic strings with `t("key", { var })` in `src/ui.html.js`
+4. Run `just test` — `test/unit/i18n.test.js` enforces key and placeholder parity

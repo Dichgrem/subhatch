@@ -1,7 +1,8 @@
 import { CSS } from "./css.js";
+import { DEFAULT_LANG, LOCALES } from "./i18n.js";
 
 export const HTML_PAGE = /* html */ `<!DOCTYPE html>
-<html lang="zh">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -19,9 +20,9 @@ ${CSS}
       <div class="admin-only" id="header-stats" style="align-items:center;gap:12px;font-size:.75rem">
         <span class="user-dot"></span>
         <div class="stats" id="stats-bar">
-          <span>Nodes: <strong id="stat-total">0</strong></span>
-          <span>Env: <strong id="stat-env">0</strong></span>
-          <span>Stored: <strong id="stat-stored">0</strong></span>
+          <span><span data-i18n="stats.nodes">Nodes</span>: <strong id="stat-total">0</strong></span>
+          <span><span data-i18n="stats.env">Env</span>: <strong id="stat-env">0</strong></span>
+          <span><span data-i18n="stats.stored">Stored</span>: <strong id="stat-stored">0</strong></span>
         </div>
       </div>
     </div>
@@ -30,14 +31,17 @@ ${CSS}
   <!-- ── Login ── -->
   <div class="view active" id="v-login">
     <div class="card">
-      <div class="card-label">Administrator Login</div>
-      <input type="password" id="pwd-input" placeholder="Enter admin password" autocomplete="current-password">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div class="card-label" style="margin-bottom:0" data-i18n="login.title">Administrator Login</div>
+        <button class="btn btn-ghost btn-sm lang-toggle" onclick="toggleLang()">CN</button>
+      </div>
+      <input type="password" id="pwd-input" placeholder="Enter admin password" data-i18n-placeholder="login.placeholder" autocomplete="current-password">
       <div class="err-msg" id="login-err"></div>
       <div style="margin-top:14px;display:flex;gap:10px;align-items:center">
         <button class="btn btn-primary" id="login-btn" onclick="doLogin()">
-          <span class="spin"></span><span class="label">Login</span>
+          <span class="spin"></span><span class="label" data-i18n="login.submit">Login</span>
         </button>
-        <span style="font-size:.7rem;color:var(--muted)">Rate limited · 10 attempts / 15 min</span>
+        <span style="font-size:.7rem;color:var(--muted)" data-i18n="login.rateLimit">Rate limited · 10 attempts / 15 min</span>
       </div>
     </div>
   </div>
@@ -46,51 +50,52 @@ ${CSS}
   <div class="view" id="v-main">
     <div class="update-banner" id="update-banner">
       <span id="update-msg"></span>
-      <a href="https://github.com/Dichgrem/subhatch/releases/latest" target="_blank">Download &rarr;</a>
+      <a href="https://github.com/Dichgrem/subhatch/releases/latest" target="_blank" data-i18n="update.download">Download →</a>
     </div>
     <div class="topbar">
       <div class="topbar-right">
-        <button class="btn btn-ghost btn-sm btn-toggled" id="sub-card-btn" onclick="togglePanel(this)">Sub</button>
-        <button class="btn btn-ghost btn-sm" id="client-btn" onclick="togglePanel(this)" title="Show Client URL">Client</button>
-        <button class="btn btn-ghost btn-sm" id="upstream-btn" onclick="togglePanel(this)" title="Show Upstream Sources">Upstream</button>
-        <button class="btn btn-ghost btn-sm" id="upload-btn" onclick="togglePanel(this)" title="Show Node Upload">Upload</button>
-        <button class="btn btn-ghost btn-sm btn-toggled" id="node-card-btn" onclick="togglePanel(this)">Nodes</button>
-        <button class="btn btn-ghost btn-sm" id="log-btn" onclick="togglePanel(this)" title="Show Audit Log">Log</button>
-        <button class="btn btn-ghost btn-sm" id="hide-btn" onclick="toggleHide()">Hide</button>
-        <button class="btn btn-ghost btn-sm" onclick="doLogout()">Logout</button>
-        <button class="btn btn-ghost btn-sm" onclick="toggleTheme()" id="theme-btn" title="Toggle light/dark mode">Light</button>
+        <button class="btn btn-ghost btn-sm btn-toggled" id="sub-card-btn" onclick="togglePanel(this)" data-i18n="nav.sub">Sub</button>
+        <button class="btn btn-ghost btn-sm" id="client-btn" onclick="togglePanel(this)" title="Show Client URL" data-i18n-title="nav.clientTitle" data-i18n="nav.client">Client</button>
+        <button class="btn btn-ghost btn-sm" id="upstream-btn" onclick="togglePanel(this)" title="Show Upstream Sources" data-i18n-title="nav.upstreamTitle" data-i18n="nav.upstream">Upstream</button>
+        <button class="btn btn-ghost btn-sm" id="upload-btn" onclick="togglePanel(this)" title="Show Node Upload" data-i18n-title="nav.uploadTitle" data-i18n="nav.upload">Upload</button>
+        <button class="btn btn-ghost btn-sm btn-toggled" id="node-card-btn" onclick="togglePanel(this)" data-i18n="nav.nodes">Nodes</button>
+        <button class="btn btn-ghost btn-sm" id="log-btn" onclick="togglePanel(this)" title="Show Audit Log" data-i18n-title="nav.logTitle" data-i18n="nav.log">Log</button>
+        <button class="btn btn-ghost btn-sm" id="hide-btn" onclick="toggleHide()" data-i18n="nav.hide">Hide</button>
+        <button class="btn btn-ghost btn-sm" onclick="doLogout()" data-i18n="nav.logout">Logout</button>
+        <button class="btn btn-ghost btn-sm lang-toggle" onclick="toggleLang()" title="Switch language">CN</button>
+        <button class="btn btn-ghost btn-sm" onclick="toggleTheme()" id="theme-btn" title="Toggle light/dark mode" data-i18n-title="theme.title">Light</button>
         <a class="btn btn-ghost btn-sm btn-icon" href="https://github.com/Dichgrem/subhatch" target="_blank" rel="noopener" title="GitHub"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" style="display:block"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
       </div>
     </div>
 
     <!-- Sub URL -->
     <div class="card" id="sub-card">
-      <div class="card-label">Subscription URL</div>
+      <div class="card-label" data-i18n="sub.title">Subscription URL</div>
       <div class="sub-url-wrap">
         <code id="sub-url-text">Loading…</code>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick="rotateToken()" title="Regenerate token">🎲</button>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick="copySubUrl()" title="Copy">⎘</button>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick="openQR()" title="QR Code">▦</button>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="rotateToken()" title="Regenerate token" data-i18n-title="sub.rotateTitle">🎲</button>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="copySubUrl()" title="Copy" data-i18n-title="sub.copyTitle">⎘</button>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="openQR()" title="QR Code" data-i18n-title="sub.qrTitle">▦</button>
       </div>
-      <div class="field-hint">
+      <div class="field-hint" data-i18n-html="sub.hint">
         Import this URL into husi / sing-box / NekoBox / Clash Meta etc.<br>
         Token is embedded in the URL — keep it private.
       </div>
       <div id="token-section" style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px">
-        <div class="card-label" style="font-size:11px;margin-bottom:6px">Access Tokens</div>
-        <div class="field-hint" style="margin-bottom:6px">
+        <div class="card-label" style="font-size:11px;margin-bottom:6px" data-i18n="tokens.title">Access Tokens</div>
+        <div class="field-hint" style="margin-bottom:6px" data-i18n="tokens.hint">
           Create multiple tokens — each with its own node set. Share different nodes with different people.
         </div>
         <div id="token-list" class="token-list"></div>
         <div style="margin-top:12px">
-          <button class="btn btn-ghost btn-sm" onclick="createToken()">+ Create Token</button>
+          <button class="btn btn-ghost btn-sm" onclick="createToken()" data-i18n="tokens.create">+ Create Token</button>
         </div>
       </div>
     </div>
 
     <!-- Client export -->
     <div class="card" id="client-section" style="display:none">
-      <div class="card-label" style="margin-bottom:6px">Client Export</div>
+      <div class="card-label" style="margin-bottom:6px" data-i18n="client.title">Client Export</div>
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
         <select id="client-platform" onchange="setClientUrl()" style="font-size:11px;background:var(--s1);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:2px 4px">
           <option value="kernel">Kernel (HPC/Linux)</option>
@@ -107,7 +112,7 @@ ${CSS}
       </div>
       <div class="sub-url-wrap">
         <code id="client-url-text" style="font-size:11px">Loading…</code>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick="copyClientUrl()" title="Copy URL">⎘</button>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="copyClientUrl()" title="Copy URL" data-i18n-title="client.copyUrlTitle">⎘</button>
       </div>
       <div class="field-hint" id="client-hint">Point sing-box at this URL — returns full config.json.</div>
     </div>
@@ -115,32 +120,32 @@ ${CSS}
     <!-- Upstream sources -->
     <div class="card" id="upstream-section" style="display:none">
       <div style="display:flex;justify-content:space-between;align-items:center">
-        <div class="card-label" style="margin-bottom:0">Upstream Sources</div>
+        <div class="card-label" style="margin-bottom:0" data-i18n="upstream.title">Upstream Sources</div>
         <div style="display:flex;gap:8px">
-          <button class="btn btn-ghost btn-sm" id="upstream-sync-all" onclick="syncAllUpstream()">Sync All</button>
-          <button class="btn btn-ghost btn-sm" onclick="showAddUpstream()">+ Add</button>
+          <button class="btn btn-ghost btn-sm" id="upstream-sync-all" onclick="syncAllUpstream()" data-i18n="upstream.syncAll">Sync All</button>
+          <button class="btn btn-ghost btn-sm" onclick="showAddUpstream()" data-i18n="upstream.add">+ Add</button>
         </div>
       </div>
       <div id="upstream-list" style="margin-top:12px">
-        <div style="text-align:center;color:var(--muted);padding:20px 0">No upstream sources. Click + Add.</div>
+        <div style="text-align:center;color:var(--muted);padding:20px 0" data-i18n="upstream.empty">No upstream sources. Click + Add.</div>
       </div>
     </div>
 
     <!-- Node upload -->
     <div class="card" id="upload-section" style="display:none">
-      <div class="card-label" style="margin-bottom:6px">Node Upload</div>
+      <div class="card-label" style="margin-bottom:6px" data-i18n="upload.title">Node Upload</div>
       <div class="sub-url-wrap">
         <span style="font-size:.65rem;color:var(--muted);flex-shrink:0">URL</span>
         <code id="upload-ep-text" style="font-size:11px">—</code>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick="copyUploadEp()" title="Copy URL">⎘</button>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="copyUploadEp()" title="Copy URL" data-i18n-title="upload.copyUrlTitle">⎘</button>
       </div>
       <div class="sub-url-wrap" style="margin-top:6px">
         <span style="font-size:.65rem;color:var(--muted);flex-shrink:0">Token</span>
         <code id="upload-token-text" style="font-size:11px">—</code>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick="rotateUploadToken()" title="Rotate">🎲</button>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick="copyUploadToken()" title="Copy Token">⎘</button>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="rotateUploadToken()" title="Rotate" data-i18n-title="upload.rotateTitle">🎲</button>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="copyUploadToken()" title="Copy Token" data-i18n-title="upload.copyTokenTitle">⎘</button>
       </div>
-      <div class="field-hint">
+      <div class="field-hint" data-i18n-html="upload.hint">
         <code>POST</code> the endpoint with <code>{"nodes":["vless://..."]}</code> and <code>?token=&lt;TOKEN&gt;</code> to push nodes.
       </div>
     </div>
@@ -148,23 +153,23 @@ ${CSS}
     <!-- Node manager -->
     <div class="card" id="node-card">
       <div style="display:flex;justify-content:space-between;align-items:center">
-        <div class="card-label" style="margin-bottom:0">Nodes</div>
+        <div class="card-label" style="margin-bottom:0" data-i18n="nodes.title">Nodes</div>
         <div style="display:flex;gap:8px;align-items:center">
           <span id="save-status"></span>
-          <button class="btn btn-ghost btn-sm" onclick="exportSingBox()">Export JSON</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportSingBox()" data-i18n="nodes.exportJson">Export JSON</button>
         </div>
       </div>
 
       <!-- Add single node -->
       <div class="add-area" style="margin-top:16px;align-items:flex-start">
-        <textarea id="add-input" placeholder="vless://  vmess://  — paste one or more, pipe| or newline separated" style="min-height:44px;resize:none;padding-top:10px;padding-bottom:10px;font-size:.78rem" rows="1"></textarea>
-        <button class="btn btn-ghost" onclick="addNode()" style="flex-shrink:0">+ Add</button>
+        <textarea id="add-input" placeholder="vless://  vmess://  — paste one or more, pipe| or newline separated" data-i18n-placeholder="nodes.addPlaceholder" style="min-height:44px;resize:none;padding-top:10px;padding-bottom:10px;font-size:.78rem" rows="1"></textarea>
+        <button class="btn btn-ghost" onclick="addNode()" style="flex-shrink:0" data-i18n="nodes.add">+ Add</button>
       </div>
       <div class="err-msg" id="add-err"></div>
 
       <!-- Node list -->
       <div id="node-list"></div>
-      <div id="empty-hint" style="text-align:center;color:var(--muted);font-size:.78rem;padding:28px 0;display:none">
+      <div id="empty-hint" style="text-align:center;color:var(--muted);font-size:.78rem;padding:28px 0;display:none" data-i18n="nodes.empty">
         No nodes yet. Paste above — supports multiple nodes and base64.
       </div>
     </div>
@@ -172,10 +177,10 @@ ${CSS}
   <!-- ── QR modal ── -->
   <div id="qr-bg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:100;align-items:center;justify-content:center">
     <div class="card" style="text-align:center;margin:0">
-      <div class="card-label">Scan to Import</div>
+      <div class="card-label" data-i18n="qr.title">Scan to Import</div>
       <div id="qr-container" style="background:#fff;border-radius:8px;padding:12px;display:inline-block;margin-bottom:12px"></div>
       <br>
-      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('qr-bg').style.display='none'">Close</button>
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('qr-bg').style.display='none'" data-i18n="common.close">Close</button>
     </div>
   </div>
 
@@ -183,17 +188,17 @@ ${CSS}
   <div id="token-modal-bg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:101;align-items:center;justify-content:center;padding:20px">
     <div class="card" style="width:100%;max-width:640px;margin:0">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-        <div class="card-label" style="margin:0">Assign Nodes</div>
+        <div class="card-label" style="margin:0" data-i18n="tokenModal.title">Assign Nodes</div>
         <div style="display:flex;gap:8px">
-          <button class="btn btn-ghost btn-sm" onclick="selectAllTokenNodes()">All</button>
-          <button class="btn btn-ghost btn-sm" onclick="deselectAllTokenNodes()">None</button>
-          <button class="btn btn-ghost btn-sm" onclick="closeTokenModal()">✕ Close</button>
+          <button class="btn btn-ghost btn-sm" onclick="selectAllTokenNodes()" data-i18n="tokenModal.all">All</button>
+          <button class="btn btn-ghost btn-sm" onclick="deselectAllTokenNodes()" data-i18n="tokenModal.none">None</button>
+          <button class="btn btn-ghost btn-sm" onclick="closeTokenModal()" data-i18n="common.close">✕ Close</button>
         </div>
       </div>
       <div id="token-node-selector" style="max-height:50vh;overflow-y:auto"></div>
       <div style="margin-top:14px;display:flex;gap:10px">
-        <button class="btn btn-primary" onclick="saveTokenNodes()">Save</button>
-        <button class="btn btn-ghost" onclick="closeTokenModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveTokenNodes()" data-i18n="common.save">Save</button>
+        <button class="btn btn-ghost" onclick="closeTokenModal()" data-i18n="common.cancel">Cancel</button>
       </div>
     </div>
     </div>
@@ -201,14 +206,14 @@ ${CSS}
     <!-- Audit log -->
     <div class="card" id="log-section" style="display:none;margin-top:16px">
       <div style="display:flex;justify-content:space-between;align-items:center">
-        <div class="card-label" style="margin-bottom:0">Audit Log</div>
+        <div class="card-label" style="margin-bottom:0" data-i18n="audit.title">Audit Log</div>
         <div style="display:flex;gap:8px">
-          <button class="btn btn-ghost btn-sm" onclick="loadAuditLog()" title="Refresh">↻</button>
-          <button class="btn btn-ghost btn-sm" onclick="clearAuditLog()" title="Clear">✕ Clear</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadAuditLog()" title="Refresh" data-i18n-title="audit.refreshTitle">↻</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearAuditLog()" title="Clear" data-i18n-title="audit.clearTitle" data-i18n="audit.clear">✕ Clear</button>
         </div>
       </div>
       <div id="audit-list" style="margin-top:12px;max-height:400px;overflow-x:hidden;overflow-y:auto;font-size:.7rem;color:var(--text);scrollbar-gutter:stable;padding-right:4px">
-        <div style="text-align:center;color:var(--muted);padding:20px 0">Loading…</div>
+        <div style="text-align:center;color:var(--muted);padding:20px 0" data-i18n="common.loading">Loading…</div>
       </div>
     </div>
   </div>
@@ -224,12 +229,77 @@ let envNodes    = [];   // nodes from env vars (read-only)
 let subUrl      = '';
 let tokens      = {};
 let editingToken = null;
+let latestVersion = null;
+
+// ── i18n ──
+const I18N = ${JSON.stringify(LOCALES).replace(/</g, "\\u003c")};
+const DEFAULT_LANG = ${JSON.stringify(DEFAULT_LANG)};
+let lang = DEFAULT_LANG;
+
+function t(key, vars) {
+  const dict = I18N[lang] || I18N[DEFAULT_LANG] || {};
+  let s = dict[key];
+  if (s == null) s = (I18N[DEFAULT_LANG] || {})[key];
+  if (s == null) return key;
+  if (vars) s = s.replace(/\\{(\\w+)\\}/g, (m, k) => (vars[k] != null ? String(vars[k]) : m));
+  return s;
+}
+
+function detectLang() {
+  const stored = localStorage.getItem('sub_lang');
+  if (stored && I18N[stored]) return stored;
+  const nav = (navigator.language || '').toLowerCase();
+  return nav.startsWith('zh') ? 'zh' : DEFAULT_LANG;
+}
+
+function applyI18n() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.title = t('app.title');
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  document.querySelectorAll('.lang-toggle').forEach(el => {
+    el.textContent = lang === 'zh' ? 'EN' : 'CN';
+    el.title = t('nav.langTitle');
+  });
+  updateThemeButton();
+  if (latestVersion) showUpdateBanner(latestVersion);
+}
+
+function refreshDynamicI18n() {
+  renderNodes();
+  renderTokens();
+  if (subUrl) setClientUrl();
+  if (document.getElementById('upstream-section').style.display !== 'none') loadUpstream();
+  if (document.getElementById('log-section').style.display !== 'none') loadAuditLog();
+}
+
+function initLang() {
+  lang = detectLang();
+  applyI18n();
+  const subEl = document.getElementById('sub-url-text');
+  if (subEl && !subUrl) subEl.textContent = t('common.loading');
+}
+
+function setLang(next) {
+  if (!I18N[next]) return;
+  lang = next;
+  localStorage.setItem('sub_lang', lang);
+  applyI18n();
+  refreshDynamicI18n();
+}
+
+function toggleLang() {
+  setLang(lang === 'zh' ? 'en' : 'zh');
+}
 
 // ⚠️ 与 shared.js VALID_SCHEMES 保持同步（浏览器端内联代码无法 import 服务端模块）
 const SCHEMES = ['vless://','vmess://','trojan://','ss://','ssr://','hysteria2://','hy2://','tuic://','anytls://','naive://'];
 
 // ── Boot ──
 ;(async () => {
+  initLang();
   initTheme();
   if (SESSION) {
     const ok = await verifySession();
@@ -399,18 +469,18 @@ function renderNodes() {
     row.innerHTML = \`
       <span class="node-scheme">\${schemeLabel}</span>
       <span class="node-name" title="\${escHtml(n)}">\${escHtml(name)}</span>
-      <button class="copy-btn" title="Copy">⎘</button>
-      <button class="qr-btn" data-uri="\${escHtml(n)}" title="QR Code">▦</button>
-      \${env ? '' : \`<button class="del-btn" onclick="delNode(\${storedNodes.indexOf(n)})" title="Remove">✕</button>\`}
+      <button class="copy-btn" title="\${t('nodes.copyTitle')}">⎘</button>
+      <button class="qr-btn" data-uri="\${escHtml(n)}" title="\${t('nodes.qrTitle')}">▦</button>
+      \${env ? '' : \`<button class="del-btn" onclick="delNode(\${storedNodes.indexOf(n)})" title="\${t('nodes.removeTitle')}">✕</button>\`}
     \`;
 
     list.appendChild(row);
     row.addEventListener("click", (e) => {
       if (e.target.closest(".del-btn")) return;
       if (e.target.closest(".qr-btn")) { showQR(e.target.closest(".qr-btn").dataset.uri); return; }
-      if (e.target.closest(".copy-btn")) { navigator.clipboard.writeText(n); toast("Copied", "ok"); return; }
+      if (e.target.closest(".copy-btn")) { navigator.clipboard.writeText(n); toast(t("toast.copied"), "ok"); return; }
       navigator.clipboard.writeText(n);
-      toast("Copied to clipboard", "ok");
+      toast(t("toast.copiedClipboard"), "ok");
     });
   });
 
@@ -429,26 +499,26 @@ function renderTokens() {
   const list = document.getElementById('token-list');
   const entries = Object.entries(tokens);
   if (entries.length === 0) {
-    list.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:.75rem;padding:12px 0">No access tokens yet.</div>';
+    list.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:.75rem;padding:12px 0">' + t('tokens.empty') + '</div>';
     return;
   }
   list.innerHTML = entries.map(([token, config]) => {
-    const name = config.name || 'Unnamed';
+    const name = config.name || t('tokens.unnamed');
     const nodes = config.nodes || [];
     const tokenUrl = subUrl ? \`\${new URL(subUrl).origin}/sub?token=\${encodeURIComponent(token)}\` : '';
     return \`
       <div class="token-row">
         <div class="token-info">
-          <span class="token-name-label" onclick="editTokenName('\${token}')" title="Click to rename">\${escHtml(name)}</span>
-          <code class="token-val" onclick="copyText('\${token}');toast('Token copied','ok')" title="Click to copy">\${token.substring(0,16)}…</code>
-          <span class="badge">\${nodes.length} nodes</span>
+          <span class="token-name-label" onclick="editTokenName('\${token}')" title="\${t('tokens.renameTitle')}">\${escHtml(name)}</span>
+          <code class="token-val" onclick="copyText('\${token}');toast('\${t('toast.tokenCopied')}','ok')" title="\${t('tokens.copyTitle')}">\${token.substring(0,16)}…</code>
+          <span class="badge">\${t('tokens.badge', { n: nodes.length })}</span>
         </div>
         <div class="token-acts">
-          <button class="btn btn-ghost btn-sm btn-icon" onclick="copyText('\${tokenUrl}');toast('URL copied','ok')" title="Copy URL">⎘</button>
-          <button class="btn btn-ghost btn-sm btn-icon" onclick="showTokenQR('\${token}')" title="QR Code">▦</button>
-          <button class="btn btn-ghost btn-sm btn-icon" onclick="rotateScopedToken('\${token}')" title="Rotate">🎲</button>
-          <button class="btn btn-ghost btn-sm btn-icon" onclick="editTokenNodes('\${token}')" title="Edit Nodes">✎</button>
-          <button class="btn btn-ghost btn-sm btn-icon" onclick="deleteToken('\${token}')" title="Delete">✕</button>
+          <button class="btn btn-ghost btn-sm btn-icon" onclick="copyText('\${tokenUrl}');toast('\${t('toast.urlCopied')}','ok')" title="\${t('tokens.copyUrlTitle')}">⎘</button>
+          <button class="btn btn-ghost btn-sm btn-icon" onclick="showTokenQR('\${token}')" title="\${t('tokens.qrTitle')}">▦</button>
+          <button class="btn btn-ghost btn-sm btn-icon" onclick="rotateScopedToken('\${token}')" title="\${t('tokens.rotateTitle')}">🎲</button>
+          <button class="btn btn-ghost btn-sm btn-icon" onclick="editTokenNodes('\${token}')" title="\${t('tokens.editNodesTitle')}">✎</button>
+          <button class="btn btn-ghost btn-sm btn-icon" onclick="deleteToken('\${token}')" title="\${t('tokens.deleteTitle')}">✕</button>
         </div>
       </div>
     \`;
@@ -486,8 +556,8 @@ function addNode() {
   saveNodes();
 
   const msgs = [];
-  if (fresh.length) msgs.push(\`Imported \${fresh.length} node(s)\`);
-  if (dupes.length) msgs.push(\`skipped \${dupes.length} dupe(s)\`);
+  if (fresh.length) msgs.push(t('toast.imported', { n: fresh.length }));
+  if (dupes.length) msgs.push(t('toast.skippedDupes', { n: dupes.length }));
   toast(msgs.join(', '), 'ok');
 }
 
@@ -501,7 +571,7 @@ function delNode(idx) {
 // ── Save nodes ──
 async function saveNodes() {
   const s = document.getElementById('save-status');
-  s.textContent = 'Saving...';
+  s.textContent = t('nodes.saving');
   s.className = 'save-status saving';
   try {
     const { ok, data } = await api('PUT', '/api/nodes', { nodes: storedNodes });
@@ -511,7 +581,7 @@ async function saveNodes() {
       toast(data.error || 'Save failed', 'err');
       return;
     }
-    s.textContent = 'Saved';
+    s.textContent = t('nodes.saved');
     s.className = 'save-status ok';
     setTimeout(() => { s.textContent = ''; s.className = 'save-status'; }, 2000);
   } catch {
@@ -526,57 +596,57 @@ async function copySubUrl() {
   if (!subUrl) return;
   try {
     await navigator.clipboard.writeText(subUrl);
-    toast('Copied!', 'ok');
+    toast(t('toast.copiedBang'), 'ok');
   } catch {
-    prompt('Copy this URL:', subUrl);
+    prompt(t('common.copyThisUrl'), subUrl);
   }
 }
 
 // ── Token CRUD ──
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); }
-  catch { prompt('Copy:', text); }
+  catch { prompt(t('common.copyPrompt'), text); }
 }
 
 async function createToken() {
-  const name = prompt('Token name (optional):', '');
+  const name = prompt(t('prompt.tokenNameOptional'), '');
   if (name === null) return;
   const { ok, data } = await api('POST', '/api/sub-tokens', { name: name || '' });
   if (!ok) { toast('Failed to create token', 'err'); return; }
   tokens[data.token] = { name: data.name, nodes: data.nodes };
   renderTokens();
   editTokenNodes(data.token);
-  toast('Token created', 'ok');
+  toast(t('toast.tokenCreated'), 'ok');
 }
 
 async function deleteToken(token) {
-  if (!confirm(\`Delete token "\${token.substring(0,8)}…"?\`)) return;
+  if (!confirm(t('confirm.deleteToken', { prefix: token.substring(0, 8) }))) return;
   const { ok } = await api('DELETE', \`/api/sub-tokens?token=\${encodeURIComponent(token)}\`);
   if (!ok) { toast('Failed to delete token', 'err'); return; }
   delete tokens[token];
   renderTokens();
-  toast('Token deleted', 'ok');
+  toast(t('toast.tokenDeleted'), 'ok');
 }
 
 async function rotateScopedToken(oldToken) {
-  if (!confirm(\`Rotate token "\${oldToken.substring(0, 8)}…"?\`)) return;
+  if (!confirm(t('confirm.rotateToken', { prefix: oldToken.substring(0, 8) }))) return;
   const { ok, data } = await api('POST', '/api/sub-tokens/rotate', { token: oldToken });
   if (!ok) { toast('Failed to rotate token', 'err'); return; }
   delete tokens[oldToken];
   tokens[data.token] = { name: data.name, nodes: data.nodes };
   renderTokens();
-  toast('Token rotated', 'ok');
+  toast(t('toast.tokenRotated'), 'ok');
 }
 
 async function editTokenName(token) {
   const current = tokens[token]?.name || '';
-  const name = prompt('Token name:', current);
+  const name = prompt(t('prompt.tokenName'), current);
   if (name === null) return;
   const { ok } = await api('PUT', '/api/sub-tokens', { token, name });
   if (!ok) { toast('Failed to update name', 'err'); return; }
   tokens[token].name = name;
   renderTokens();
-  toast('Name updated', 'ok');
+  toast(t('toast.nameUpdated'), 'ok');
 }
 
 function editTokenNodes(token) {
@@ -587,7 +657,7 @@ function editTokenNodes(token) {
 
   container.innerHTML = '';
   if (all.length === 0) {
-    container.innerHTML = '<div style="text-align:center;color:var(--muted);padding:24px">No nodes available. Add nodes first.</div>';
+    container.innerHTML = '<div style="text-align:center;color:var(--muted);padding:24px">' + t('tokenModal.empty') + '</div>';
   } else {
     all.forEach((n) => {
       const scheme = SCHEMES.find(s => n.startsWith(s)) || '';
@@ -643,7 +713,7 @@ async function saveTokenNodes() {
   tokens[editingToken].nodes = checked;
   renderTokens();
   closeTokenModal();
-  toast('Token updated', 'ok');
+  toast(t('toast.tokenUpdated'), 'ok');
 }
 
 // ── Rotate sub token ──
@@ -654,7 +724,7 @@ async function rotateToken() {
   subUrl = \`\${base}/sub?token=\${encodeURIComponent(data.token)}\`;
   document.getElementById("sub-url-text").textContent = subUrl;
   setClientUrl();
-  toast("Token rotated", "ok");
+  toast(t("toast.tokenRotated"), "ok");
 }
 
 // ── Export Sing-box JSON ──
@@ -669,7 +739,7 @@ async function exportSingBox() {
   a.click();
   URL.revokeObjectURL(a.href);
 
-  const msg = \`Exported \${data.count} outbound(s)\`;
+  const msg = t("toast.exported", { n: data.count });
   if (data.errors && data.errors.length) toast(msg + \` · \${data.errors.length} parse error(s)\`, "err");
   else toast(msg, "ok");
 }
@@ -682,25 +752,18 @@ async function copyClientUrl() {
   const clientUrl = subUrl.replace("/sub?", "/api/export/" + platform + "?") + "&preset=" + preset;
   try {
     await navigator.clipboard.writeText(clientUrl);
-    toast("URL copied", "ok");
+    toast(t("toast.urlCopied"), "ok");
   } catch {
-    prompt("Copy this URL:", clientUrl);
+    prompt(t("common.copyThisUrl"), clientUrl);
   }
 }
-
-const CLIENT_HINTS = {
-  kernel: "Point sing-box at this URL — returns full config.json for Linux desktop / HPC.",
-  windows: "Point sing-box at this URL — returns full config.json for Windows desktop.",
-  android: "Import into sing-box for Android (SFA) — returns full config.json.",
-  momo: "Paste into momo Subscription URL — returns full config.json.",
-};
 
 function setClientUrl() {
   if (!subUrl) { document.getElementById("client-url-text").textContent = "—"; return; }
   const platform = document.getElementById("client-platform").value;
   const preset = document.getElementById("client-preset").value;
   document.getElementById("client-url-text").textContent = subUrl.replace("/sub?", "/api/export/" + platform + "?") + "&preset=" + preset;
-  document.getElementById("client-hint").textContent = CLIENT_HINTS[platform] || "";
+  document.getElementById("client-hint").textContent = t("client.hint." + platform);
 }
 
 // ── Upload URL ──
@@ -725,23 +788,23 @@ async function loadUploadUrl() {
 
 async function copyUploadEp() {
   if (!uploadEp) return;
-  try { await navigator.clipboard.writeText(uploadEp); toast('URL copied', 'ok'); }
-  catch { prompt('Copy:', uploadEp); }
+  try { await navigator.clipboard.writeText(uploadEp); toast(t('toast.urlCopied'), 'ok'); }
+  catch { prompt(t('common.copyPrompt'), uploadEp); }
 }
 
 async function copyUploadToken() {
   if (!uploadToken) return;
-  try { await navigator.clipboard.writeText(uploadToken); toast('Token copied', 'ok'); }
-  catch { prompt('Copy:', uploadToken); }
+  try { await navigator.clipboard.writeText(uploadToken); toast(t('toast.tokenCopied'), 'ok'); }
+  catch { prompt(t('common.copyPrompt'), uploadToken); }
 }
 
 async function rotateUploadToken() {
-  if (!subUrl || !confirm('Rotate upload token?')) return;
+  if (!subUrl || !confirm(t('confirm.rotateUploadToken'))) return;
   const { ok, data } = await api('PUT', '/api/upload-token');
   if (!ok) { toast('Failed to rotate', 'err'); return; }
   uploadToken = data.token;
   document.getElementById('upload-token-text').textContent = uploadToken;
-  toast('Upload token rotated', 'ok');
+  toast(t('toast.uploadTokenRotated'), 'ok');
 }
 
 // ── QR Code ──
@@ -801,14 +864,14 @@ async function loadUpstream() {
 function renderUpstream(urls) {
   const list = document.getElementById('upstream-list');
   if (urls.length === 0) {
-    list.innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px 0">No upstream sources. Click + Add.</div>';
+    list.innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px 0">' + t('upstream.empty') + '</div>';
     return;
   }
   list.innerHTML = urls.map((u, i) => {
-    const age = u.lastSync ? fmtTime(u.lastSync) : 'never';
+    const age = u.lastSync ? fmtTime(u.lastSync) : t('upstream.never');
     const status = u.lastError
       ? \`<span style="color:var(--red)">\${escHtml(u.lastError)}</span>\`
-      : \`<span style="color:var(--green)">\${u.nodeCount || 0} nodes</span>\`;
+      : \`<span style="color:var(--green)">\${t('upstream.nodes', { n: u.nodeCount || 0 })}</span>\`;
     const name = u.name || u.url.split('/').slice(0, 3).join('/');
     return \`<div style="display:flex;align-items:center;gap:6px;padding:10px 0;border-bottom:1px solid var(--border)">
       <div style="flex:1;min-width:0">
@@ -816,30 +879,30 @@ function renderUpstream(urls) {
         <div style="font-size:.65rem;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">\${escHtml(u.url)}</div>
         <div style="font-size:.62rem;color:var(--muted);margin-top:2px">\${age} · \${status}</div>
       </div>
-      <button class="btn btn-ghost btn-sm" onclick="syncUpstream(\${i})" style="flex-shrink:0">Sync</button>
-      <button class="del-btn" onclick="deleteUpstream(\${i})" title="Remove" style="flex-shrink:0">✕</button>
+      <button class="btn btn-ghost btn-sm" onclick="syncUpstream(\${i})" style="flex-shrink:0">\${t('upstream.sync')}</button>
+      <button class="del-btn" onclick="deleteUpstream(\${i})" title="\${t('upstream.removeTitle')}" style="flex-shrink:0">✕</button>
     </div>\`;
   }).join('');
 }
 
 function showAddUpstream() {
-  const url = prompt('Subscription URL:');
+  const url = prompt(t('prompt.subscriptionUrl'));
   if (!url) return;
-  const name = prompt('Name (optional):', '') || '';
+  const name = prompt(t('prompt.upstreamName'), '') || '';
   addUpstream(url.trim(), name.trim());
 }
 
 async function addUpstream(url, name) {
   const { ok, data } = await api('POST', '/api/upstream', { url, name });
   if (!ok) { toast(data.error || 'Failed', 'err'); return; }
-  toast('Added · ' + (data.entry.nodeCount || 0) + ' nodes', 'ok');
+  toast(t('toast.added', { n: data.entry.nodeCount || 0 }), 'ok');
   loadUpstream();
 }
 
 async function syncUpstream(idx) {
   const { ok, data } = await api('POST', '/api/upstream/sync?id=' + idx);
   if (!ok) { toast('Sync failed', 'err'); return; }
-  toast('Synced · ' + (data.count || 0) + ' nodes', 'ok');
+  toast(t('toast.synced', { n: data.count || 0 }), 'ok');
   loadUpstream();
 }
 
@@ -848,15 +911,15 @@ async function syncAllUpstream() {
   btn.classList.add('loading'); btn.disabled = true;
   await api('POST', '/api/upstream/sync');
   btn.classList.remove('loading'); btn.disabled = false;
-  toast('Sync done', 'ok');
+  toast(t('toast.syncDone'), 'ok');
   loadUpstream();
 }
 
 async function deleteUpstream(idx) {
-  if (!confirm('Delete this upstream source?')) return;
+  if (!confirm(t('confirm.deleteUpstream'))) return;
   const { ok } = await api('DELETE', '/api/upstream?id=' + idx);
   if (!ok) { toast('Failed to delete', 'err'); return; }
-  toast('Deleted', 'ok');
+  toast(t('toast.deleted'), 'ok');
   loadUpstream();
 }
 
@@ -868,13 +931,14 @@ const UPDATE_CACHE_KEY = 'sub_update_check';
 
 function showUpdateBanner(latest) {
   if (!latest) return;
+  latestVersion = latest;
   const parts = VERSION.split('.');
   const latestParts = latest.split('.');
   for (let i = 0; i < 3; i++) {
     const a = parseInt(parts[i]) || 0;
     const b = parseInt(latestParts[i]) || 0;
     if (b > a) {
-      document.getElementById('update-msg').textContent = \`New version available: v\${latest}\`;
+      document.getElementById('update-msg').textContent = t('update.available', { latest });
       document.getElementById('update-banner').style.display = 'flex';
       return;
     }
@@ -930,7 +994,7 @@ async function loadAuditLog() {
   if (!ok) { list.innerHTML = '<div style="text-align:center;color:var(--red);padding:10px">Failed to load</div>'; return; }
   const log = data.log || [];
   if (log.length === 0) {
-    list.innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px 0">No entries yet.</div>';
+    list.innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px 0">' + t('audit.empty') + '</div>';
     return;
   }
   list.innerHTML = log.map(e => {
@@ -950,33 +1014,39 @@ async function loadAuditLog() {
 }
 
 async function clearAuditLog() {
-  if (!confirm('Clear all audit logs?')) return;
+  if (!confirm(t('confirm.clearAudit'))) return;
   const { ok } = await api('DELETE', '/api/audit-log');
   if (!ok) { toast('Failed to clear', 'err'); return; }
-  document.getElementById('audit-list').innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px 0">Cleared.</div>';
-  toast('Audit log cleared', 'ok');
+  document.getElementById('audit-list').innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px 0">' + t('audit.cleared') + '</div>';
+  toast(t('toast.auditCleared'), 'ok');
 }
 
 // ── Theme toggle ──
+function updateThemeButton() {
+  const btn = document.getElementById('theme-btn');
+  if (!btn) return;
+  btn.textContent = document.documentElement.classList.contains('light')
+    ? t('theme.toDark')
+    : t('theme.toLight');
+}
+
 function initTheme() {
   if (localStorage.getItem('sub_theme') === 'light') {
     document.documentElement.classList.add('light');
-    document.getElementById('theme-btn').textContent = 'Dark';
   }
+  updateThemeButton();
 }
 
 function toggleTheme() {
   const html = document.documentElement;
-  const btn = document.getElementById('theme-btn');
   if (html.classList.contains('light')) {
     html.classList.remove('light');
     localStorage.setItem('sub_theme', 'dark');
-    btn.textContent = 'Light';
   } else {
     html.classList.add('light');
     localStorage.setItem('sub_theme', 'light');
-    btn.textContent = 'Dark';
   }
+  updateThemeButton();
 }
 
 // ── Close modals on bg click ──

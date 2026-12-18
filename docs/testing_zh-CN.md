@@ -22,7 +22,8 @@ test/
 │   └── helpers.js            # 服务器生命周期 + API 封装
 ├── unit/
 │   ├── shared.test.js        # 加密、IP 过滤、解析（43 项）
-│   └── export.test.js        # 协议解析器（14 项）
+│   ├── export.test.js        # 协议解析器（14 项）
+│   └── i18n.test.js          # 语言 key 一致性 + UI i18n 接入
 ├── api/
 │   ├── auth.test.js          # POST /api/login, /api/logout
 │   ├── nodes.test.js         # GET/PUT /api/nodes

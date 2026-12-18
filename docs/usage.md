@@ -30,6 +30,14 @@ Toggled-on buttons are highlighted (accent border + color). Sub, Tokens, and Nod
 
 ---
 
+## Language
+
+The web UI supports English and 中文. Use the **中文 / EN** button in the topbar (or on the login card) to switch. The choice is stored in `localStorage` under `sub_lang`.
+
+On first visit the language follows the browser (`zh*` → Chinese, otherwise English); the fallback is English. Error messages, API responses and audit log entries stay in English.
+
+---
+
 ## Subscription URL
 
 The first card after login, showing the main subscription URL.

@@ -12,6 +12,7 @@ subhatch/
 │   ├── windows.js         # Windows desktop sing-box config.json generator
 │   ├── android.js         # Android (SFA) sing-box config.json generator
 │   ├── momo.js           # OpenWrt-momo config.json generator
+│   ├── i18n.js           # Web UI localization dictionaries (en / zh)
 │   ├── ui.html.js        # Web UI HTML template + JavaScript
 │   └── css.js            # Web UI stylesheet
 ├── api/

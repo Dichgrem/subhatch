@@ -39,6 +39,7 @@ just run
 - **`windows.js`** — Windows 桌面 sing-box config.json 生成器
 - **`android.js`** — Android (SFA) sing-box config.json 生成器
 - **`momo.js`** — OpenWrt-momo config.json 生成器
+- **`i18n.js`** — Web UI 本地化字典（en / zh）
 - **`ui.html.js`** — Web UI HTML 模板 + 内联 JavaScript
 - **`css.js`** — Web UI 样式表
 
@@ -55,3 +56,10 @@ just run
 3. 从平台原生 API 规范化环境变量
 4. 调用 `src/core.js` 的 `handleRequest(request, env)`
 5. 如需添加平台配置文件（如 `fly.toml`）
+
+## 添加新语言
+
+1. 在 `src/i18n.js` 的 `LOCALES` 中添加语言（从 `en` 复制全部 key）
+2. 静态 HTML 用 `data-i18n` / `data-i18n-title` / `data-i18n-placeholder` / `data-i18n-html` 标注
+3. 动态字符串在 `src/ui.html.js` 中用 `t("key", { var })` 包裹
+4. 运行 `just test` —— `test/unit/i18n.test.js` 会校验 key 与占位符一致性

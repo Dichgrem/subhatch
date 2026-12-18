@@ -493,9 +493,8 @@ function renderNodes() {
     row.addEventListener("click", (e) => {
       if (e.target.closest(".del-btn")) return;
       if (e.target.closest(".qr-btn")) { showQR(e.target.closest(".qr-btn").dataset.uri); return; }
-      if (e.target.closest(".copy-btn")) { navigator.clipboard.writeText(n); toast(t("toast.copied"), "ok"); return; }
-      navigator.clipboard.writeText(n);
-      toast(t("toast.copiedClipboard"), "ok");
+      if (e.target.closest(".copy-btn")) { copyAndToast(n, "toast.copied"); return; }
+      copyAndToast(n, "toast.copiedClipboard");
     });
   });
 
@@ -525,11 +524,11 @@ function renderTokens() {
       <div class="token-row">
         <div class="token-info">
           <span class="token-name-label" onclick="editTokenName('\${token}')" title="\${t('tokens.renameTitle')}">\${escHtml(name)}</span>
-          <code class="token-val" onclick="copyText('\${token}');toast('\${t('toast.tokenCopied')}','ok')" title="\${t('tokens.copyTitle')}">\${token.substring(0,16)}…</code>
+          <code class="token-val" onclick="copyToken('\${token}')" title="\${t('tokens.copyTitle')}">\${token.substring(0,16)}…</code>
           <span class="badge">\${t('tokens.badge', { n: nodes.length })}</span>
         </div>
         <div class="token-acts">
-          <button class="btn btn-ghost btn-sm btn-icon" onclick="copyText('\${tokenUrl}');toast('\${t('toast.urlCopied')}','ok')" title="\${t('tokens.copyUrlTitle')}">⎘</button>
+          <button class="btn btn-ghost btn-sm btn-icon" onclick="copyTokenUrl('\${tokenUrl}')" title="\${t('tokens.copyUrlTitle')}">⎘</button>
           <button class="btn btn-ghost btn-sm btn-icon" onclick="showTokenQR('\${token}')" title="\${t('tokens.qrTitle')}">▦</button>
           <button class="btn btn-ghost btn-sm btn-icon" onclick="rotateScopedToken('\${token}')" title="\${t('tokens.rotateTitle')}">🎲</button>
           <button class="btn btn-ghost btn-sm btn-icon" onclick="editTokenNodes('\${token}')" title="\${t('tokens.editNodesTitle')}">✎</button>
@@ -606,22 +605,57 @@ async function saveNodes() {
   }
 }
 
-// ── Copy sub URL ──
-async function copySubUrl() {
-  if (!subUrl) return;
+// ── Clipboard ──
+async function copyToClipboard(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {}
+  }
+  // Legacy fallback for when Async Clipboard is unavailable or rejected
   try {
-    await navigator.clipboard.writeText(subUrl);
-    toast(t('toast.copiedBang'), 'ok');
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.left = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
   } catch {
-    prompt(t('common.copyThisUrl'), subUrl);
+    return false;
   }
 }
 
-// ── Token CRUD ──
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); }
-  catch { prompt(t('common.copyPrompt'), text); }
+async function copyAndToast(text, okKey) {
+  const ok = await copyToClipboard(text);
+  if (ok) toast(t(okKey), 'ok');
+  else toast('Copy failed', 'err');
+  return ok;
 }
+
+async function copyToken(token) {
+  await copyAndToast(token, 'toast.tokenCopied');
+}
+
+async function copyTokenUrl(tokenUrl) {
+  await copyAndToast(tokenUrl, 'toast.urlCopied');
+}
+
+// ── Copy sub URL ──
+async function copySubUrl() {
+  if (!subUrl) return;
+  await copyAndToast(subUrl, 'toast.copiedBang');
+}
+
+// ── Token CRUD ──
 
 async function createToken() {
   const name = prompt(t('prompt.tokenNameOptional'), '');
@@ -765,12 +799,7 @@ async function copyClientUrl() {
   const platform = document.getElementById("client-platform").value;
   const preset = document.getElementById("client-preset").value;
   const clientUrl = subUrl.replace("/sub?", "/api/export/" + platform + "?") + "&preset=" + preset;
-  try {
-    await navigator.clipboard.writeText(clientUrl);
-    toast(t("toast.urlCopied"), "ok");
-  } catch {
-    prompt(t("common.copyThisUrl"), clientUrl);
-  }
+  await copyAndToast(clientUrl, "toast.urlCopied");
 }
 
 function setClientUrl() {
@@ -803,14 +832,12 @@ async function loadUploadUrl() {
 
 async function copyUploadEp() {
   if (!uploadEp) return;
-  try { await navigator.clipboard.writeText(uploadEp); toast(t('toast.urlCopied'), 'ok'); }
-  catch { prompt(t('common.copyPrompt'), uploadEp); }
+  await copyAndToast(uploadEp, 'toast.urlCopied');
 }
 
 async function copyUploadToken() {
   if (!uploadToken) return;
-  try { await navigator.clipboard.writeText(uploadToken); toast(t('toast.tokenCopied'), 'ok'); }
-  catch { prompt(t('common.copyPrompt'), uploadToken); }
+  await copyAndToast(uploadToken, 'toast.tokenCopied');
 }
 
 async function rotateUploadToken() {

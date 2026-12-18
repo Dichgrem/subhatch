@@ -217,7 +217,7 @@ ${CSS}
 
 <script>
 // ── State ──
-const VERSION = "5.3.0";
+const VERSION = "5.4.0";
 let SESSION = localStorage.getItem('sub_session') || null;
 let storedNodes = [];   // nodes from KV (editable)
 let envNodes    = [];   // nodes from env vars (read-only)

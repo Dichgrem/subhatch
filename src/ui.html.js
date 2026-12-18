@@ -97,13 +97,13 @@ ${CSS}
     <div class="card" id="client-section" style="display:none">
       <div class="card-label" style="margin-bottom:6px" data-i18n="client.title">Client Export</div>
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
-        <select id="client-platform" onchange="setClientUrl()" style="font-size:11px;background:var(--s1);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:2px 4px">
+        <select id="client-platform" onchange="setClientUrl()" class="select">
           <option value="kernel">Kernel (HPC/Linux)</option>
           <option value="windows">Windows</option>
           <option value="android">Android (SFA)</option>
           <option value="momo">OpenWrt-momo</option>
         </select>
-        <select id="client-preset" onchange="setClientUrl()" style="font-size:11px;background:var(--s1);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:2px 4px">
+        <select id="client-preset" onchange="setClientUrl()" class="select">
           <option value="ipv4only_realip">IPv4 + RealIP</option>
           <option value="ipv4only_fakeip">IPv4 + FakeIP</option>
           <option value="ipv4plus_realip">IPv4+6 + RealIP</option>
@@ -255,6 +255,7 @@ function detectLang() {
 function applyI18n() {
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   document.title = t('app.title');
+  document.documentElement.style.setProperty('--hidden-label', JSON.stringify(t('common.hidden')));
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });

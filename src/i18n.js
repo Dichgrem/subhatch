@@ -115,6 +115,7 @@ export const LOCALES = {
 		"common.cancel": "Cancel",
 		"common.copyThisUrl": "Copy this URL:",
 		"common.copyPrompt": "Copy:",
+		"common.hidden": "Hidden for screenshot",
 
 		"audit.title": "Audit Log",
 		"audit.clear": "✕ Clear",
@@ -260,6 +261,7 @@ export const LOCALES = {
 		"common.cancel": "取消",
 		"common.copyThisUrl": "复制此链接：",
 		"common.copyPrompt": "复制：",
+		"common.hidden": "已隐藏（截图）",
 
 		"audit.title": "审计日志",
 		"audit.clear": "✕ 清空",

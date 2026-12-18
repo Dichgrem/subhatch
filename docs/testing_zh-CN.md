@@ -23,7 +23,8 @@ test/
 ├── unit/
 │   ├── shared.test.js        # 加密、IP 过滤、解析（43 项）
 │   ├── export.test.js        # 协议解析器（14 项）
-│   └── i18n.test.js          # 语言 key 一致性 + UI i18n 接入
+│   ├── i18n.test.js          # 语言 key 一致性 + UI i18n 接入
+│   └── ui.test.js            # 导航轨、hash 路由、主题钩子
 ├── api/
 │   ├── auth.test.js          # POST /api/login, /api/logout
 │   ├── nodes.test.js         # GET/PUT /api/nodes

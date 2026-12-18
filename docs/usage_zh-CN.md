@@ -6,35 +6,37 @@
 
 同 IP 密码错误超过 10 次后限流 15 分钟，返回 429。
 
-顶栏右侧显示 **Logout** 按钮，结束当前会话。
+顶栏右侧的 **Logout** 图标按钮用于结束当前会话。
 
 ---
 
 ## 界面总览
 
-登录后页面从上到下依次为：
+登录后采用控制台风格布局：顶部为快捷操作，下方是单一矩形面板，内含顶部标签条（窄屏下可横向滑动）与当前面板内容。
 
-| 区域 | 默认可见 | 说明 |
-|------|----------|------|
-| Stats 栏 | 是 | 标题右侧：绿点 + Nodes / Env / Stored 计数 |
-| 顶栏按钮组 | 是 | 控制各卡片和区域的显示/隐藏 |
-| Subscription URL | 是（按 Sub 切换） | 订阅地址 + 配置导出 + 节点上传 |
-| Client Export | 否（按 Client 展开） | Kernel / Windows / Android (SFA) / Momo 完整 config.json 导出 |
-| Node Upload | 否（按 Upload 展开） | 节点推送 API 地址 |
-| Upstream Sources | 否（按 Upstream 展开） | 外部订阅来源管理 |
-| Access Tokens | 是（按 Tokens 切换） | 主 Token + 分 Token 管理 |
-| Nodes | 是（按 Nodes 切换） | 节点增删改查 |
-| Audit Log | 否（按 Log 展开） | 操作审计记录 |
+| 区域 | 说明 |
+|------|------|
+| 顶栏 | 品牌 + 版本，以及图标操作：语言（CN/EN）、主题、隐藏、退出、GitHub |
+| 标签栏 | 订阅 · 客户端 · 节点 · Token · 上游 · 上传 · 日志 —— 当前项高亮显示 |
+| 订阅 | 订阅链接、轮换 / 复制 / 二维码 |
+| 客户端 | Kernel / Windows / Android (SFA) / Momo 完整 config.json 导出 |
+| 节点 | 节点增删改查 + 导出 JSON（导航栏带数量徽标） |
+| Token | 主 Token + 分 Token 管理（导航栏带数量徽标） |
+| 上游 | 外部订阅来源管理 |
+| 上传 | 节点推送 API 地址和 Token |
+| 日志 | 操作审计记录 |
 
-顶栏按钮高亮（紫色边框 + 文字）代表已展开，再次点击收回。Sub / Tokens / Nodes 三个卡片默认高亮可见，可按按钮隐藏。
+标签使用 hash 路由（`#subscription`、`#client`、`#nodes`、`#tokens`、`#upstream`、`#upload`、`#log`），刷新或分享链接会直接打开对应面板；标签栏获得焦点时可用方向键切换。
+
+首次访问时主题跟随系统明暗偏好；顶栏开关可手动覆盖并记住选择。
 
 ---
 
 ## 界面语言
 
-Web 界面支持 English 与 中文。点击顶栏（或登录卡片）的 **中文 / EN** 按钮切换，选择保存在 `localStorage` 的 `sub_lang` 中。
+Web 界面支持 English 与 中文。点击顶栏（或登录卡片）的 **CN / EN** 按钮切换，选择保存在 `localStorage` 的 `sub_lang` 中。
 
-首次访问按浏览器语言自动选择（`zh*` → 中文，其余 → 英文），兜底为英文。错误消息、API 响应与审计日志内容保持英文。
+首次访问默认中文界面。错误消息、API 响应与审计日志内容保持英文。
 
 ---
 
@@ -52,17 +54,17 @@ Web 界面支持 English 与 中文。点击顶栏（或登录卡片）的 **中
 - ⎘ **复制** — 复制订阅地址到剪贴板
 - ▦ **二维码** — 弹出二维码，手机扫码导入
 
-将链接填入客户端（husi、sing-box、NekoBox、Clash Meta 等）的订阅地址栏即可获取节点。
+将链接填入客户端（FlClash、Clash verge rev、Clash Meta 等）的订阅地址栏即可获取节点。
 
 ### Hide 截图模式
 
-顶栏 **Hide** 按钮将节点名称、订阅链接、配置链接等敏感信息替换为 `•••••••` 或 `Hidden for screenshot` 遮罩，方便截图分享时不暴露隐私。
+顶栏 **Hide** 图标按钮将节点名称、订阅链接、配置链接等敏感信息替换为 `•••••••` 或 `Hidden for screenshot` 遮罩，方便截图分享时不暴露隐私。
 
 ---
 
 ## OpenWrt-momo
 
-在 **Client** 平台下拉中选择 **OpenWrt-momo**。用于生成 OpenWrt 路由器上 luci-app-momo 的完整 sing-box config.json。
+打开 **Client** 标签并在平台下拉中选择 **OpenWrt-momo**。用于生成 OpenWrt 路由器上 luci-app-momo 的完整 sing-box config.json。
 
 ### 预设选择
 
@@ -105,7 +107,7 @@ https://你的域名/api/export/momo?token=<sub_token>&preset=ipv4only_realip
 
 ## sing-box Kernel (HPC)
 
-在 **Client** 平台下拉中选择 **Kernel (HPC/Linux)**。用于 Linux 桌面 / HPC 上的 sing-box 内核（`/etc/sing-box/config.json`）。
+打开 **Client** 标签并在平台下拉中选择 **Kernel (HPC/Linux)**。用于 Linux 桌面 / HPC 上的 sing-box 内核（`/etc/sing-box/config.json`）。
 
 同样 4 种预设，与 Momo 的区别：
 
@@ -130,7 +132,7 @@ https://你的域名/api/export/kernel?token=<sub_token>&preset=ipv4only_realip
 
 ## Windows
 
-在 **Client** 平台下拉中选择 **Windows**。用于生成 Windows 桌面上 sing-box 的完整 `config.json`。
+打开 **Client** 标签并在平台下拉中选择 **Windows**。用于生成 Windows 桌面上 sing-box 的完整 `config.json`。
 
 同样 4 种预设。与 Kernel 的区别：`strict_route: true`、Clash API 端口 9090、相对路径 `cache.db`。
 
@@ -144,7 +146,7 @@ https://你的域名/api/export/windows?token=<sub_token>&preset=ipv4only_realip
 
 ## Android (SFA)
 
-在 **Client** 平台下拉中选择 **Android (SFA)**。用于生成官方 [sing-box for Android](https://github.com/SagerNet/sing-box-for-android) 应用的完整 `config.json`。
+打开 **Client** 标签并在平台下拉中选择 **Android (SFA)**。用于生成官方 [sing-box for Android](https://github.com/SagerNet/sing-box-for-android) 应用的完整 `config.json`。
 
 同样 4 种预设。与 Windows 的主要区别：
 
@@ -181,7 +183,7 @@ https://你的域名/api/export/android?token=<sub_token>&preset=ipv4only_realip
 
 ## Node Upload
 
-点顶栏 **Upload** 按钮展开。显示通过 API 推送节点的地址和 Token。
+打开 **Upload** 标签。显示通过 API 推送节点的地址和 Token。
 
 ### 获取 Token
 
@@ -218,7 +220,7 @@ curl -X POST "https://你的域名/api/upload?token=<upload_token>" \
 
 ## Upstream Sources
 
-点顶栏 **Upstream** 按钮展开。将外部订阅 URL 作为上游来源导入。
+打开 **Upstream** 标签。将外部订阅 URL 作为上游来源导入。
 
 ### 为什么要用
 
@@ -317,7 +319,7 @@ curl -X POST "https://你的域名/api/upload?token=<upload_token>" \
 
 点击节点行可复制完整 URI 到剪贴板。
 
-节点列表按协议类型排序，再按名称排序。顶栏统计自动更新。
+节点列表按协议类型排序，再按名称排序。标签栏的节点数量徽标会自动更新。
 
 ### 支持的协议
 
@@ -327,7 +329,7 @@ curl -X POST "https://你的域名/api/upload?token=<upload_token>" \
 
 ## Audit Log
 
-点顶栏 **Log** 按钮展开。记录所有管理操作。
+打开 **Log** 标签。记录所有管理操作。
 
 ### 日志格式
 

@@ -1,0 +1,59 @@
+/**
+ * Unit tests — UI shell / navigation wiring (static checks on HTML_PAGE)
+ */
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+
+const { HTML_PAGE } = await import("../../src/ui.html.js");
+const { CSS } = await import("../../src/css.js");
+
+const TABS = [
+	"subscription",
+	"client",
+	"nodes",
+	"tokens",
+	"upstream",
+	"upload",
+	"log",
+];
+
+describe("UI shell", () => {
+	it("renders a rail tab and panel for every tab", () => {
+		for (const t of TABS) {
+			assert.ok(HTML_PAGE.includes(`data-tab="${t}"`), `missing tab ${t}`);
+			assert.ok(
+				HTML_PAGE.includes(`id="panel-${t}"`),
+				`missing panel ${t}`,
+			);
+		}
+		assert.equal((HTML_PAGE.match(/class="rail-item/g) || []).length, TABS.length);
+		assert.equal(
+			(HTML_PAGE.match(/class="panel(?: active)?"/g) || []).length,
+			TABS.length,
+		);
+	});
+
+	it("has role=tablist and tabpanel semantics", () => {
+		assert.ok(HTML_PAGE.includes('role="tablist"'));
+		assert.ok(HTML_PAGE.includes('role="tabpanel"'));
+		assert.ok(HTML_PAGE.includes("aria-selected="));
+	});
+
+	it("no longer uses the old panel toggle logic", () => {
+		assert.ok(!HTML_PAGE.includes("togglePanel("));
+		assert.ok(!HTML_PAGE.includes("syncPanelButtons"));
+		assert.ok(!HTML_PAGE.includes("resetPanels"));
+	});
+
+	it("supports hash routing and keyboard navigation", () => {
+		assert.ok(HTML_PAGE.includes("function showTab("));
+		assert.ok(HTML_PAGE.includes("function tabFromHash("));
+		assert.ok(HTML_PAGE.includes("hashchange"));
+		assert.ok(HTML_PAGE.includes("ArrowLeft"));
+	});
+
+	it("theme follows prefers-color-scheme and supports reduced motion", () => {
+		assert.ok(HTML_PAGE.includes("prefers-color-scheme"));
+		assert.ok(CSS.includes("prefers-reduced-motion"));
+	});
+});

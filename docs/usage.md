@@ -6,35 +6,37 @@ On first open you'll see the admin login page. Enter the password set by the `AD
 
 More than 10 wrong attempts from the same IP triggers a 15-minute rate limit, returning 429.
 
-The **Logout** button in the topbar ends the current session.
+The **Logout** icon in the header ends the current session.
 
 ---
 
 ## Layout Overview
 
-After login, the page has the following sections, top to bottom:
+After login, the app uses a console-style layout: a header with quick actions and a single panel containing a top tab bar (horizontally scrollable on narrow screens) plus the active panel.
 
-| Section | Visible by default | Description |
-|---------|-------------------|-------------|
-| Stats bar | Yes | Next to title: green dot + Nodes / Env / Stored counts |
-| Topbar buttons | Yes | Toggle visibility of cards and subsections |
-| Subscription URL | Yes (toggle with Sub) | Subscription link + config export + node upload |
-| Client Export | No (expand with Client) | Full config.json export — Kernel / Windows / Android (SFA) / Momo |
-| Node Upload | No (expand with Upload) | Node push API URL |
-| Upstream Sources | No (expand with Upstream) | External subscription import |
-| Access Tokens | Yes (toggle with Tokens) | Primary + scoped token management |
-| Nodes | Yes (toggle with Nodes) | Node CRUD |
-| Audit Log | No (expand with Log) | Operation audit trail |
+| Area | Description |
+|------|-------------|
+| Header | Brand + version, and icon actions: language (CN/EN), theme, Hide, Logout, GitHub |
+| Navigation bar | Subscription · Client · Nodes · Tokens · Upstream · Upload · Log — the current tab is highlighted |
+| Subscription | Subscription link, rotate / copy / QR actions |
+| Client | Full config.json export — Kernel / Windows / Android (SFA) / Momo |
+| Nodes | Node CRUD + Export JSON (count badge on the rail) |
+| Tokens | Primary + scoped token management (count badge on the rail) |
+| Upstream | External subscription import |
+| Upload | Node push API URL and token |
+| Log | Operation audit trail |
 
-Toggled-on buttons are highlighted (accent border + color). Sub, Tokens, and Nodes cards default to visible; click their buttons to hide.
+Tabs use hash routing (`#subscription`, `#client`, `#nodes`, `#tokens`, `#upstream`, `#upload`, `#log`), so refreshing or sharing a link opens the same panel. Arrow keys move between tabs when the tab bar has focus.
+
+On first visit the theme follows the system light/dark preference; the header toggle overrides it and is remembered.
 
 ---
 
 ## Language
 
-The web UI supports English and 中文. Use the **中文 / EN** button in the topbar (or on the login card) to switch. The choice is stored in `localStorage` under `sub_lang`.
+The web UI supports English and 中文. Use the **CN / EN** button in the header (or on the login card) to switch. The choice is stored in `localStorage` under `sub_lang`.
 
-On first visit the language follows the browser (`zh*` → Chinese, otherwise English); the fallback is English. Error messages, API responses and audit log entries stay in English.
+On first visit the UI defaults to Chinese. Error messages, API responses and audit log entries stay in English.
 
 ---
 
@@ -52,17 +54,17 @@ Operations:
 - ⎘ **Copy** — copy subscription URL to clipboard
 - ▦ **QR Code** — show QR code for phone scanning
 
-Paste this URL into your client's subscription field (husi, sing-box, NekoBox, Clash Meta, etc.).
+Paste this URL into your client's subscription field (FlClash, Clash verge rev, Clash Meta, etc.).
 
 ### Hide Mode
 
-The topbar **Hide** button masks sensitive content: node names become `•••••••`, subscription/config URLs show `Hidden for screenshot`. Useful for sharing screenshots without exposing private data.
+The **Hide** icon in the header masks sensitive content: node names become `•••••••`, subscription/config URLs show `Hidden for screenshot`. Useful for sharing screenshots without exposing private data.
 
 ---
 
 ## OpenWrt-momo
 
-Select **OpenWrt-momo** in the **Client** platform dropdown. Generates a complete sing-box config.json for luci-app-momo on OpenWrt routers.
+Open the **Client** tab and select **OpenWrt-momo** in the platform dropdown. Generates a complete sing-box config.json for luci-app-momo on OpenWrt routers.
 
 ### Preset Selection
 
@@ -105,7 +107,7 @@ https://your-domain.com/api/export/momo?token=<sub_token>&preset=ipv4only_realip
 
 ## sing-box Kernel (HPC)
 
-Select **Kernel (HPC/Linux)** in the **Client** platform dropdown. Generates config for the sing-box kernel on Linux desktop / HPC (`/etc/sing-box/config.json`).
+Open the **Client** tab and select **Kernel (HPC/Linux)** in the platform dropdown. Generates config for the sing-box kernel on Linux desktop / HPC (`/etc/sing-box/config.json`).
 
 Same 4 presets as Momo. Key differences:
 
@@ -130,7 +132,7 @@ https://your-domain.com/api/export/kernel?token=<sub_token>&preset=ipv4only_real
 
 ## Windows
 
-Select **Windows** in the **Client** platform dropdown. Generates a complete `config.json` for sing-box on Windows desktop.
+Open the **Client** tab and select **Windows** in the platform dropdown. Generates a complete `config.json` for sing-box on Windows desktop.
 
 Same 4 presets as Kernel. Differences from Kernel: `strict_route: true`, Clash API on port 9090, and a relative `cache.db`.
 
@@ -144,7 +146,7 @@ https://your-domain.com/api/export/windows?token=<sub_token>&preset=ipv4only_rea
 
 ## Android (SFA)
 
-Select **Android (SFA)** in the **Client** platform dropdown. Generates a complete `config.json` for the official [sing-box for Android](https://github.com/SagerNet/sing-box-for-android) app.
+Open the **Client** tab and select **Android (SFA)** in the platform dropdown. Generates a complete `config.json` for the official [sing-box for Android](https://github.com/SagerNet/sing-box-for-android) app.
 
 Same 4 presets as the other platforms. Key differences from Windows:
 
@@ -181,7 +183,7 @@ Per-app proxy can also be overridden from SFA's own "Overrides" settings.
 
 ## Node Upload
 
-Click the **Upload** button to expand. Shows the API endpoint and token for pushing nodes.
+Open the **Upload** tab. Shows the API endpoint and token for pushing nodes.
 
 ### Getting the Token
 
@@ -218,7 +220,7 @@ Returns: `{"ok": true, "added": 3, "dupes": 1}`
 
 ## Upstream Sources
 
-Click the **Upstream** button to expand. Import external subscription URLs as upstream sources.
+Open the **Upstream** tab. Import external subscription URLs as upstream sources.
 
 ### Why Use This
 
@@ -317,7 +319,7 @@ Each row displays:
 
 Click a node row to copy its full URI to clipboard.
 
-The list is sorted by scheme type, then by name. Stats in the header update automatically.
+The list is sorted by scheme type, then by name. The Nodes badge on the navigation bar updates automatically.
 
 ### Supported Schemes
 
@@ -327,7 +329,7 @@ The list is sorted by scheme type, then by name. Stats in the header update auto
 
 ## Audit Log
 
-Click the **Log** button to expand. Records all administrative actions.
+Open the **Log** tab. Records all administrative actions.
 
 ### Log Format
 

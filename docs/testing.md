@@ -23,7 +23,8 @@ test/
 ├── unit/
 │   ├── shared.test.js        # Crypto, IP filters, parsing (43 tests)
 │   ├── export.test.js        # Protocol parsers (14 tests)
-│   └── i18n.test.js          # Locale key parity + UI i18n wiring
+│   ├── i18n.test.js          # Locale key parity + UI i18n wiring
+│   └── ui.test.js            # Rail tabs, hash routing, theme hooks
 ├── api/
 │   ├── auth.test.js          # POST /api/login, /api/logout
 │   ├── nodes.test.js         # GET/PUT /api/nodes

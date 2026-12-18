@@ -1,6 +1,8 @@
 import { CSS } from "./css.js";
 import { DEFAULT_LANG, LOCALES } from "./i18n.js";
 
+const VERSION = "5.4.0";
+
 export const HTML_PAGE = /* html */ `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,21 +11,26 @@ export const HTML_PAGE = /* html */ `<!DOCTYPE html>
 <title>Sub Manager</title>
 ${CSS}
 </head>
-<body>
+<body data-view="v-login">
 <div class="wrap">
   <header id="main-header">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <h1 style="margin-bottom:2px">Sub Manager <span style="font-size:.55rem;color:var(--muted);font-weight:400;letter-spacing:0" id="ver-tag"></span></h1>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr auto;align-items:baseline">
-      <p style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">VLESS · VMess · Trojan · Hysteria2 · TUIC · SS</p>
-      <div class="admin-only" id="header-stats" style="align-items:center;gap:12px;font-size:.75rem">
-        <span class="user-dot"></span>
-        <div class="stats" id="stats-bar">
-          <span><span data-i18n="stats.nodes">Nodes</span>: <strong id="stat-total">0</strong></span>
-          <span><span data-i18n="stats.env">Env</span>: <strong id="stat-env">0</strong></span>
-          <span><span data-i18n="stats.stored">Stored</span>: <strong id="stat-stored">0</strong></span>
-        </div>
+    <div class="header-bar">
+      <h1>Sub Manager <span class="ver-tag" id="ver-tag">v${VERSION}</span></h1>
+      <div class="header-actions">
+        <button class="icon-btn lang-toggle" onclick="toggleLang()" title="Switch language" data-i18n-title="action.lang" type="button">CN</button>
+        <button class="icon-btn" onclick="toggleTheme()" id="theme-btn" title="Toggle light/dark mode" data-i18n-title="action.theme" type="button">
+          <svg class="theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          <svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+        <button class="icon-btn admin-only" id="hide-btn" onclick="toggleHide()" title="Hide sensitive info" data-i18n-title="action.hide" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 10.6A2 2 0 0 0 13.4 13.4"/><path d="M9.9 5.1A10.6 10.6 0 0 1 12 5c6 0 10 7 10 7a17.2 17.2 0 0 1-3 3.9M6.6 6.6A17 17 0 0 0 2 12s4 7 10 7a10 10 0 0 0 4.1-.9"/></svg>
+        </button>
+        <button class="icon-btn admin-only" onclick="doLogout()" title="Logout" data-i18n-title="action.logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
+        </button>
+        <a class="icon-btn" href="https://github.com/Dichgrem/subhatch" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub">
+          <svg viewBox="0 0 16 16" fill="currentColor" style="width:15px;height:15px"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        </a>
       </div>
     </div>
   </header>
@@ -31,13 +38,10 @@ ${CSS}
   <!-- ── Login ── -->
   <div class="view active" id="v-login">
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <div class="card-label" style="margin-bottom:0" data-i18n="login.title">Administrator Login</div>
-        <button class="btn btn-ghost btn-sm lang-toggle" onclick="toggleLang()">CN</button>
-      </div>
+      <div class="card-label" data-i18n="login.title">Administrator Login</div>
       <input type="password" id="pwd-input" placeholder="Enter admin password" data-i18n-placeholder="login.placeholder" autocomplete="current-password">
       <div class="err-msg" id="login-err"></div>
-      <div style="margin-top:14px;display:flex;gap:10px;align-items:center">
+      <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
         <button class="btn btn-primary" id="login-btn" onclick="doLogin()">
           <span class="spin"></span><span class="label" data-i18n="login.submit">Login</span>
         </button>
@@ -52,147 +56,187 @@ ${CSS}
       <span id="update-msg"></span>
       <a href="https://github.com/Dichgrem/subhatch/releases/latest" target="_blank" data-i18n="update.download">Download →</a>
     </div>
-    <div class="topbar">
-      <div class="topbar-right">
-        <button class="btn btn-ghost btn-sm" id="sub-card-btn" onclick="togglePanel(this)" data-i18n="nav.sub">Sub</button>
-        <button class="btn btn-ghost btn-sm" id="client-btn" onclick="togglePanel(this)" title="Show Client URL" data-i18n-title="nav.clientTitle" data-i18n="nav.client">Client</button>
-        <button class="btn btn-ghost btn-sm" id="upstream-btn" onclick="togglePanel(this)" title="Show Upstream Sources" data-i18n-title="nav.upstreamTitle" data-i18n="nav.upstream">Upstream</button>
-        <button class="btn btn-ghost btn-sm" id="upload-btn" onclick="togglePanel(this)" title="Show Node Upload" data-i18n-title="nav.uploadTitle" data-i18n="nav.upload">Upload</button>
-        <button class="btn btn-ghost btn-sm" id="node-card-btn" onclick="togglePanel(this)" data-i18n="nav.nodes">Nodes</button>
-        <button class="btn btn-ghost btn-sm" id="log-btn" onclick="togglePanel(this)" title="Show Audit Log" data-i18n-title="nav.logTitle" data-i18n="nav.log">Log</button>
-        <button class="btn btn-ghost btn-sm" id="hide-btn" onclick="toggleHide()" data-i18n="nav.hide">Hide</button>
-        <button class="btn btn-ghost btn-sm" onclick="doLogout()" data-i18n="nav.logout">Logout</button>
-        <button class="btn btn-ghost btn-sm lang-toggle" onclick="toggleLang()" title="Switch language">CN</button>
-        <button class="btn btn-ghost btn-sm" onclick="toggleTheme()" id="theme-btn" title="Toggle light/dark mode" data-i18n-title="theme.title">Light</button>
-        <a class="btn btn-ghost btn-sm btn-icon" href="https://github.com/Dichgrem/subhatch" target="_blank" rel="noopener" title="GitHub"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" style="display:block"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    <div class="shell">
+      <nav class="rail" id="tab-rail" role="tablist" aria-orientation="horizontal">
+        <button class="rail-item active" id="tab-subscription" role="tab" type="button" data-tab="subscription" aria-controls="panel-subscription" aria-selected="true" onclick="showTab('subscription')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.93"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19.07"/></svg>
+          <span data-i18n="tab.subscription">Subscription</span>
+        </button>
+        <button class="rail-item" id="tab-client" role="tab" type="button" data-tab="client" aria-controls="panel-client" aria-selected="false" onclick="showTab('client')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+          <span data-i18n="tab.client">Config</span>
+        </button>
+        <button class="rail-item" id="tab-nodes" role="tab" type="button" data-tab="nodes" aria-controls="panel-nodes" aria-selected="false" onclick="showTab('nodes')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>
+          <span data-i18n="tab.nodes">Nodes</span>
+          <span class="rail-badge" id="tab-badge-nodes"></span>
+        </button>
+        <button class="rail-item" id="tab-tokens" role="tab" type="button" data-tab="tokens" aria-controls="panel-tokens" aria-selected="false" onclick="showTab('tokens')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="3.5"/><path d="M10 13l9-9M15 6l2 2M18 3l2 2"/></svg>
+          <span data-i18n="tab.tokens">Groups</span>
+          <span class="rail-badge" id="tab-badge-tokens"></span>
+        </button>
+        <button class="rail-item" id="tab-upstream" role="tab" type="button" data-tab="upstream" aria-controls="panel-upstream" aria-selected="false" onclick="showTab('upstream')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          <span data-i18n="tab.upstream">Aggregate</span>
+        </button>
+        <button class="rail-item" id="tab-upload" role="tab" type="button" data-tab="upload" aria-controls="panel-upload" aria-selected="false" onclick="showTab('upload')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+          <span data-i18n="tab.upload">Receive</span>
+        </button>
+        <button class="rail-item" id="tab-log" role="tab" type="button" data-tab="log" aria-controls="panel-log" aria-selected="false" onclick="showTab('log')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>
+          <span data-i18n="tab.log">Log</span>
+        </button>
+      </nav>
+
+      <div class="content">
+        <section class="panel active" id="panel-subscription" role="tabpanel" aria-labelledby="tab-subscription">
+          <div class="card">
+            <div class="card-label" data-i18n="sub.title">Subscription URL</div>
+            <div class="sub-url-wrap">
+              <code id="sub-url-text">Loading…</code>
+              <button class="btn btn-ghost btn-sm btn-icon" onclick="rotateToken()" title="Regenerate token" data-i18n-title="sub.rotateTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
+              <button class="btn btn-ghost btn-sm btn-icon" onclick="copySubUrl()" title="Copy" data-i18n-title="sub.copyTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+              <button class="btn btn-ghost btn-sm btn-icon" onclick="openQR()" title="QR Code" data-i18n-title="sub.qrTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg></button>
+            </div>
+            <div class="field-hint" data-i18n-html="sub.hint">
+              Import this URL into FlClash / Clash verge rev / Clash Meta etc. Token is embedded in the URL — keep it private.
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" id="panel-client" role="tabpanel" aria-labelledby="tab-client">
+          <div class="card">
+            <div class="card-label" data-i18n="client.title">Config Export</div>
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
+              <select id="client-platform" onchange="setClientUrl()" class="select">
+                <option value="kernel">Kernel (HPC/Linux)</option>
+                <option value="windows">Windows</option>
+                <option value="android">Android (SFA)</option>
+                <option value="momo">OpenWrt-momo</option>
+              </select>
+              <select id="client-preset" onchange="setClientUrl()" class="select">
+                <option value="ipv4only_realip">IPv4 + RealIP</option>
+                <option value="ipv4only_fakeip">IPv4 + FakeIP</option>
+                <option value="ipv4plus_realip">IPv4+6 + RealIP</option>
+                <option value="ipv4plus_fakeip">IPv4+6 + FakeIP</option>
+              </select>
+            </div>
+            <div class="sub-url-wrap">
+              <code id="client-url-text" style="font-size:11px">Loading…</code>
+              <button class="btn btn-ghost btn-sm btn-icon" onclick="copyClientUrl()" title="Copy URL" data-i18n-title="client.copyUrlTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+            </div>
+            <div class="field-hint" id="client-hint">Use this URL in your client — returns the complete configuration for the selected client.</div>
+          </div>
+        </section>
+
+        <section class="panel" id="panel-nodes" role="tabpanel" aria-labelledby="tab-nodes">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="card-label" style="margin-bottom:0" data-i18n="nodes.title">Node Storage</div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <span id="save-status"></span>
+                <button class="btn btn-ghost btn-sm" onclick="exportSingBox()" data-i18n="nodes.exportJson">Export JSON</button>
+              </div>
+            </div>
+            <div class="add-area">
+              <textarea id="add-input" placeholder="vless://  vmess://  — paste one or more, pipe| or newline separated" data-i18n-placeholder="nodes.addPlaceholder" rows="1"></textarea>
+              <button class="btn btn-ghost" onclick="addNode()" data-i18n="nodes.add">+ Add</button>
+            </div>
+            <div class="err-msg" id="add-err"></div>
+            <div id="node-list"></div>
+            <div id="empty-hint" style="text-align:center;color:var(--muted);font-size:.78rem;padding:18px 0;display:none" data-i18n="nodes.empty">
+              No nodes yet. Paste above — supports multiple nodes and base64.
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" id="panel-tokens" role="tabpanel" aria-labelledby="tab-tokens">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="card-label" style="margin-bottom:0" data-i18n="tokens.title">Groups</div>
+              <button class="btn btn-ghost btn-sm" onclick="createToken()" data-i18n="tokens.create">+ Create Group</button>
+            </div>
+            <div id="token-list" class="token-list"></div>
+            <div class="field-hint" style="margin-top:12px" data-i18n="tokens.hint">
+              Create multiple groups — each group binds a set of nodes, so you can share different nodes with different people.
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" id="panel-upstream" role="tabpanel" aria-labelledby="tab-upstream">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="card-label" style="margin-bottom:0" data-i18n="upstream.title">Aggregate Sources</div>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-ghost btn-sm" id="upstream-sync-all" onclick="syncAllUpstream()" data-i18n="upstream.syncAll">Sync All</button>
+                <button class="btn btn-ghost btn-sm" onclick="showAddUpstream()" data-i18n="upstream.add">+ Add</button>
+              </div>
+            </div>
+            <div id="upstream-list" style="margin-top:12px">
+              <div style="text-align:center;color:var(--muted);padding:20px 0" data-i18n="upstream.empty">No aggregate sources. Click + Add.</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" id="panel-upload" role="tabpanel" aria-labelledby="tab-upload">
+          <div class="card">
+            <div class="card-label" data-i18n="upload.title">Receive Nodes</div>
+            <div class="sub-url-wrap" style="margin-top:0">
+              <span style="font-size:.65rem;color:var(--muted);flex-shrink:0">URL</span>
+              <code id="upload-ep-text" style="font-size:11px">—</code>
+              <button class="btn btn-ghost btn-sm btn-icon" onclick="copyUploadEp()" title="Copy URL" data-i18n-title="upload.copyUrlTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+            </div>
+            <div class="sub-url-wrap" style="margin-top:6px">
+              <span style="font-size:.65rem;color:var(--muted);flex-shrink:0">Token</span>
+              <code id="upload-token-text" style="font-size:11px">—</code>
+              <button class="btn btn-ghost btn-sm btn-icon" onclick="rotateUploadToken()" title="Rotate" data-i18n-title="upload.rotateTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
+              <button class="btn btn-ghost btn-sm btn-icon" onclick="copyUploadToken()" title="Copy Token" data-i18n-title="upload.copyTokenTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+            </div>
+            <div class="field-hint" data-i18n-html="upload.hint">
+              <code>POST</code> the endpoint with <code>{"nodes":["vless://..."]}</code> and <code>?token=&lt;TOKEN&gt;</code> to store the nodes in this project.
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" id="panel-log" role="tabpanel" aria-labelledby="tab-log">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="card-label" style="margin-bottom:0" data-i18n="audit.title">Audit Log</div>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-ghost btn-sm btn-icon" onclick="loadAuditLog()" title="Refresh" data-i18n-title="audit.refreshTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
+                <button class="btn btn-ghost btn-sm" onclick="clearAuditLog()" title="Clear" data-i18n-title="audit.clearTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg><span data-i18n="audit.clear">Clear</span></button>
+              </div>
+            </div>
+            <div id="audit-list" class="audit-list" style="color:var(--text)">
+              <div style="text-align:center;color:var(--muted);padding:20px 0" data-i18n="common.loading">Loading…</div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
-
-    <!-- Sub URL -->
-    <div class="card" id="sub-card">
-      <div class="card-label" data-i18n="sub.title">Subscription URL</div>
-      <div class="sub-url-wrap">
-        <code id="sub-url-text">Loading…</code>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick="rotateToken()" title="Regenerate token" data-i18n-title="sub.rotateTitle">🎲</button>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick="copySubUrl()" title="Copy" data-i18n-title="sub.copyTitle">⎘</button>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick="openQR()" title="QR Code" data-i18n-title="sub.qrTitle">▦</button>
-      </div>
-      <div class="field-hint" data-i18n-html="sub.hint">
-        Import this URL into husi / sing-box / NekoBox / Clash Meta etc.<br>
-        Token is embedded in the URL — keep it private.
-      </div>
-      <div id="token-section" style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px">
-        <div class="card-label" style="font-size:11px;margin-bottom:6px" data-i18n="tokens.title">Access Tokens</div>
-        <div class="field-hint" style="margin-bottom:6px" data-i18n="tokens.hint">
-          Create multiple tokens — each with its own node set. Share different nodes with different people.
-        </div>
-        <div id="token-list" class="token-list"></div>
-        <div style="margin-top:12px">
-          <button class="btn btn-ghost btn-sm" onclick="createToken()" data-i18n="tokens.create">+ Create Token</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Client export -->
-    <div class="card" id="client-section" style="display:none">
-      <div class="card-label" style="margin-bottom:6px" data-i18n="client.title">Client Export</div>
-      <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
-        <select id="client-platform" onchange="setClientUrl()" class="select">
-          <option value="kernel">Kernel (HPC/Linux)</option>
-          <option value="windows">Windows</option>
-          <option value="android">Android (SFA)</option>
-          <option value="momo">OpenWrt-momo</option>
-        </select>
-        <select id="client-preset" onchange="setClientUrl()" class="select">
-          <option value="ipv4only_realip">IPv4 + RealIP</option>
-          <option value="ipv4only_fakeip">IPv4 + FakeIP</option>
-          <option value="ipv4plus_realip">IPv4+6 + RealIP</option>
-          <option value="ipv4plus_fakeip">IPv4+6 + FakeIP</option>
-        </select>
-      </div>
-      <div class="sub-url-wrap">
-        <code id="client-url-text" style="font-size:11px">Loading…</code>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick="copyClientUrl()" title="Copy URL" data-i18n-title="client.copyUrlTitle">⎘</button>
-      </div>
-      <div class="field-hint" id="client-hint">Point sing-box at this URL — returns full config.json.</div>
-    </div>
-
-    <!-- Upstream sources -->
-    <div class="card" id="upstream-section" style="display:none">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <div class="card-label" style="margin-bottom:0" data-i18n="upstream.title">Upstream Sources</div>
-        <div style="display:flex;gap:8px">
-          <button class="btn btn-ghost btn-sm" id="upstream-sync-all" onclick="syncAllUpstream()" data-i18n="upstream.syncAll">Sync All</button>
-          <button class="btn btn-ghost btn-sm" onclick="showAddUpstream()" data-i18n="upstream.add">+ Add</button>
-        </div>
-      </div>
-      <div id="upstream-list" style="margin-top:12px">
-        <div style="text-align:center;color:var(--muted);padding:20px 0" data-i18n="upstream.empty">No upstream sources. Click + Add.</div>
-      </div>
-    </div>
-
-    <!-- Node upload -->
-    <div class="card" id="upload-section" style="display:none">
-      <div class="card-label" style="margin-bottom:6px" data-i18n="upload.title">Node Upload</div>
-      <div class="sub-url-wrap">
-        <span style="font-size:.65rem;color:var(--muted);flex-shrink:0">URL</span>
-        <code id="upload-ep-text" style="font-size:11px">—</code>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick="copyUploadEp()" title="Copy URL" data-i18n-title="upload.copyUrlTitle">⎘</button>
-      </div>
-      <div class="sub-url-wrap" style="margin-top:6px">
-        <span style="font-size:.65rem;color:var(--muted);flex-shrink:0">Token</span>
-        <code id="upload-token-text" style="font-size:11px">—</code>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick="rotateUploadToken()" title="Rotate" data-i18n-title="upload.rotateTitle">🎲</button>
-        <button class="btn btn-ghost btn-sm btn-icon" onclick="copyUploadToken()" title="Copy Token" data-i18n-title="upload.copyTokenTitle">⎘</button>
-      </div>
-      <div class="field-hint" data-i18n-html="upload.hint">
-        <code>POST</code> the endpoint with <code>{"nodes":["vless://..."]}</code> and <code>?token=&lt;TOKEN&gt;</code> to push nodes.
-      </div>
-    </div>
-
-    <!-- Node manager -->
-    <div class="card" id="node-card">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <div class="card-label" style="margin-bottom:0" data-i18n="nodes.title">Nodes</div>
-        <div style="display:flex;gap:8px;align-items:center">
-          <span id="save-status"></span>
-          <button class="btn btn-ghost btn-sm" onclick="exportSingBox()" data-i18n="nodes.exportJson">Export JSON</button>
-        </div>
-      </div>
-
-      <!-- Add single node -->
-      <div class="add-area" style="margin-top:16px;align-items:flex-start">
-        <textarea id="add-input" placeholder="vless://  vmess://  — paste one or more, pipe| or newline separated" data-i18n-placeholder="nodes.addPlaceholder" style="min-height:44px;resize:none;padding-top:10px;padding-bottom:10px;font-size:.78rem" rows="1"></textarea>
-        <button class="btn btn-ghost" onclick="addNode()" style="flex-shrink:0" data-i18n="nodes.add">+ Add</button>
-      </div>
-      <div class="err-msg" id="add-err"></div>
-
-      <!-- Node list -->
-      <div id="node-list"></div>
-      <div id="empty-hint" style="text-align:center;color:var(--muted);font-size:.78rem;padding:28px 0;display:none" data-i18n="nodes.empty">
-        No nodes yet. Paste above — supports multiple nodes and base64.
-      </div>
-    </div>
+  </div>
 
   <!-- ── QR modal ── -->
-  <div id="qr-bg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:100;align-items:center;justify-content:center">
-    <div class="card" style="text-align:center;margin:0">
+  <div id="qr-bg" class="modal-backdrop">
+    <div class="card modal-card" style="text-align:center">
       <div class="card-label" data-i18n="qr.title">Scan to Import</div>
-      <div id="qr-container" style="background:#fff;border-radius:8px;padding:12px;display:inline-block;margin-bottom:12px"></div>
+      <div id="qr-container" class="qr-box"></div>
       <br>
       <button class="btn btn-ghost btn-sm" onclick="document.getElementById('qr-bg').style.display='none'" data-i18n="common.close">Close</button>
     </div>
   </div>
 
   <!-- ── Token node selector modal ── -->
-  <div id="token-modal-bg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:101;align-items:center;justify-content:center;padding:20px">
-    <div class="card" style="width:100%;max-width:640px;margin:0">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-        <div class="card-label" style="margin:0" data-i18n="tokenModal.title">Assign Nodes</div>
+  <div id="token-modal-bg" class="modal-backdrop">
+    <div class="card modal-card wide">
+      <div class="modal-head">
+        <div class="card-label" data-i18n="tokenModal.title">Assign Nodes</div>
         <div style="display:flex;gap:8px">
           <button class="btn btn-ghost btn-sm" onclick="selectAllTokenNodes()" data-i18n="tokenModal.all">All</button>
           <button class="btn btn-ghost btn-sm" onclick="deselectAllTokenNodes()" data-i18n="tokenModal.none">None</button>
-          <button class="btn btn-ghost btn-sm" onclick="closeTokenModal()" data-i18n="common.close">✕ Close</button>
+          <button class="btn btn-ghost btn-sm" onclick="closeTokenModal()" data-i18n="common.close">Close</button>
         </div>
       </div>
       <div id="token-node-selector" style="max-height:50vh;overflow-y:auto"></div>
@@ -201,28 +245,14 @@ ${CSS}
         <button class="btn btn-ghost" onclick="closeTokenModal()" data-i18n="common.cancel">Cancel</button>
       </div>
     </div>
-    </div>
-
-    <!-- Audit log -->
-    <div class="card" id="log-section" style="display:none;margin-top:16px">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <div class="card-label" style="margin-bottom:0" data-i18n="audit.title">Audit Log</div>
-        <div style="display:flex;gap:8px">
-          <button class="btn btn-ghost btn-sm" onclick="loadAuditLog()" title="Refresh" data-i18n-title="audit.refreshTitle">↻</button>
-          <button class="btn btn-ghost btn-sm" onclick="clearAuditLog()" title="Clear" data-i18n-title="audit.clearTitle" data-i18n="audit.clear">✕ Clear</button>
-        </div>
-      </div>
-      <div id="audit-list" style="margin-top:12px;max-height:400px;overflow-x:hidden;overflow-y:auto;font-size:.7rem;color:var(--text);scrollbar-gutter:stable;padding-right:4px">
-        <div style="text-align:center;color:var(--muted);padding:20px 0" data-i18n="common.loading">Loading…</div>
-      </div>
-    </div>
   </div>
+</div>
 
 <div id="toast"></div>
 
 <script>
 // ── State ──
-const VERSION = "5.4.0";
+const VERSION = ${JSON.stringify(VERSION)};
 let SESSION = localStorage.getItem('sub_session') || null;
 let storedNodes = [];   // nodes from KV (editable)
 let envNodes    = [];   // nodes from env vars (read-only)
@@ -257,14 +287,16 @@ function applyI18n() {
   document.title = t('app.title');
   document.documentElement.style.setProperty('--hidden-label', JSON.stringify(t('common.hidden')));
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
-  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => {
+    const val = t(el.dataset.i18nTitle);
+    el.title = val;
+    el.setAttribute('aria-label', val);
+  });
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
   document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
   document.querySelectorAll('.lang-toggle').forEach(el => {
     el.textContent = lang === 'zh' ? 'EN' : 'CN';
-    el.title = t('nav.langTitle');
   });
-  updateThemeButton();
   if (latestVersion) showUpdateBanner(latestVersion);
 }
 
@@ -272,8 +304,8 @@ function refreshDynamicI18n() {
   renderNodes();
   renderTokens();
   if (subUrl) setClientUrl();
-  if (document.getElementById('upstream-section').style.display !== 'none') loadUpstream();
-  if (document.getElementById('log-section').style.display !== 'none') loadAuditLog();
+  if (activeTab === 'upstream') loadUpstream();
+  if (activeTab === 'log') loadAuditLog();
 }
 
 function initLang() {
@@ -298,23 +330,77 @@ function toggleLang() {
 // ⚠️ 与 shared.js VALID_SCHEMES 保持同步（浏览器端内联代码无法 import 服务端模块）
 const SCHEMES = ['vless://','vmess://','trojan://','ss://','ssr://','hysteria2://','hy2://','tuic://','anytls://','naive://'];
 
-// ── Topbar panels ──
-const PANELS = {
-  'sub-card-btn':  { el: 'sub-card', defaultOpen: true },
-  'client-btn':    { el: 'client-section', onShow: setClientUrl },
-  'upstream-btn':  { el: 'upstream-section', onShow() { loadUpstream(); loadUploadUrl(); } },
-  'upload-btn':    { el: 'upload-section', onShow() { loadUploadUrl(); } },
-  'node-card-btn': { el: 'node-card', defaultOpen: true },
-  'log-btn':       { el: 'log-section', onShow: loadAuditLog },
+// ── Tabs ──
+const TABS = ['subscription', 'client', 'nodes', 'tokens', 'upstream', 'upload', 'log'];
+const TAB_HOOKS = {
+  client: setClientUrl,
+  upstream() { loadUpstream(); loadUploadUrl(); },
+  upload: loadUploadUrl,
+  log: loadAuditLog,
 };
+let activeTab = 'subscription';
+
+// ── Tab navigation ──
+function tabFromHash() {
+  let h = location.hash || '';
+  if (h.startsWith('#')) h = h.slice(1);
+  if (h.startsWith('/')) h = h.slice(1);
+  return TABS.includes(h) ? h : 'subscription';
+}
+
+function showTab(id, opts = {}) {
+  if (!TABS.includes(id)) id = 'subscription';
+  activeTab = id;
+  document.querySelectorAll('.rail-item').forEach(btn => {
+    const on = btn.dataset.tab === id;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    btn.tabIndex = on ? 0 : -1;
+  });
+  document.querySelectorAll('.panel').forEach(p => {
+    p.classList.toggle('active', p.id === 'panel-' + id);
+  });
+  if (TAB_HOOKS[id]) TAB_HOOKS[id]();
+  if (opts.updateHash !== false) {
+    const hash = '#' + id;
+    if (location.hash !== hash) history.replaceState(null, '', hash);
+  }
+}
+
+function refreshActiveTabData() {
+  if (activeTab === 'client') setClientUrl();
+  if (activeTab === 'upload') loadUploadUrl();
+  if (activeTab === 'upstream') { loadUpstream(); loadUploadUrl(); }
+}
+
+function initRailKeys() {
+  const rail = document.getElementById('tab-rail');
+  if (!rail) return;
+  rail.addEventListener('keydown', e => {
+    const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(e.key)) return;
+    const items = [...rail.querySelectorAll('.rail-item')];
+    const idx = items.findIndex(b => b.dataset.tab === activeTab);
+    let next = idx < 0 ? 0 : idx;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = (next - 1 + items.length) % items.length;
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = (next + 1) % items.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = items.length - 1;
+    e.preventDefault();
+    const btn = items[next];
+    if (btn) { showTab(btn.dataset.tab); btn.focus(); }
+  });
+}
 
 // ── Boot ──
 ;(async () => {
   initLang();
   initTheme();
+  initRailKeys();
+  window.addEventListener('hashchange', () => showTab(tabFromHash(), { updateHash: false }));
   if (SESSION) {
     const ok = await verifySession();
-    if (ok) { showMain(); await loadAll(); return; }
+    if (ok) { showMain(); await loadAll(); refreshActiveTabData(); return; }
     SESSION = null; localStorage.removeItem('sub_session');
   }
   switchView('v-login');
@@ -322,36 +408,13 @@ const PANELS = {
 })();
 
 // ── Views ──
-function syncPanelButtons() {
-  for (const [btnId, cfg] of Object.entries(PANELS)) {
-    const btn = document.getElementById(btnId);
-    const el = document.getElementById(cfg.el);
-    if (!btn || !el) continue;
-    btn.classList.toggle('btn-toggled', el.style.display !== 'none');
-  }
-  const hideBtn = document.getElementById('hide-btn');
-  if (hideBtn) hideBtn.classList.toggle('btn-toggled', document.body.classList.contains('hide-sensitive'));
-}
-
-function togglePanel(btn) {
-  const cfg = PANELS[btn.id];
-  if (!cfg) return;
-  const el = document.getElementById(cfg.el);
-  const open = el.style.display === 'none';
-  el.style.display = open ? '' : 'none';
-  syncPanelButtons();
-  if (open && cfg.onShow) cfg.onShow();
-}
-
 function switchView(id) {
+  document.body.dataset.view = id;
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById(id).classList.add('active');
-  document.getElementById('header-stats').classList.toggle('show', id === 'v-main');
+  document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('show', id === 'v-main'));
   if (id === 'v-login') {
-    resetPanels();
     document.getElementById('login-err').textContent = '';
-  } else if (id === 'v-main') {
-    syncPanelButtons();
   }
 }
 
@@ -396,6 +459,7 @@ async function doLogin() {
     document.getElementById('pwd-input').value = '';
     showMain();
     await loadAll();
+    refreshActiveTabData();
   } catch(e) {
     err.textContent = 'Network error';
   } finally {
@@ -413,6 +477,8 @@ async function doLogout() {
   SESSION = null; localStorage.removeItem('sub_session');
   storedNodes = []; envNodes = []; subUrl = '';
   renderNodes();
+  activeTab = 'subscription';
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   switchView('v-login');
   document.getElementById('pwd-input').focus();
 }
@@ -445,7 +511,7 @@ async function loadTokens() {
   renderTokens();
 }
 
-function showMain() { switchView('v-main'); checkUpdate(); }
+function showMain() { switchView('v-main'); showTab(tabFromHash()); checkUpdate(); }
 
 // ── Render nodes ──
 function renderNodes() {
@@ -472,21 +538,26 @@ function renderNodes() {
     const schemeLabel = scheme.replace('://', '');
 
     let name = n;
+    let host = '';
     try {
+      const u = new URL(n);
+      host = u.port ? u.hostname + ':' + u.port : u.hostname;
       const hash = n.lastIndexOf('#');
       if (hash !== -1) name = decodeURIComponent(n.slice(hash + 1));
-      else {
-        const u = new URL(n);
-        name = u.hostname + ':' + u.port;
-      }
+      else name = host;
     } catch {}
 
     row.innerHTML = \`
       <span class="node-scheme">\${schemeLabel}</span>
-      <span class="node-name" title="\${escHtml(n)}">\${escHtml(name)}</span>
-      <button class="copy-btn" title="\${t('nodes.copyTitle')}">⎘</button>
-      <button class="qr-btn" data-uri="\${escHtml(n)}" title="\${t('nodes.qrTitle')}">▦</button>
-      \${env ? '' : \`<button class="del-btn" onclick="delNode(\${storedNodes.indexOf(n)})" title="\${t('nodes.removeTitle')}">✕</button>\`}
+      <span class="node-main">
+        <span class="node-name" title="\${escHtml(n)}">\${escHtml(name)}</span>
+        \${host ? \`<span class="node-host">\${escHtml(host)}</span>\` : ''}
+      </span>
+      <span class="node-acts">
+        <button class="copy-btn" title="\${t('nodes.copyTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+        <button class="qr-btn" data-uri="\${escHtml(n)}" title="\${t('nodes.qrTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg></button>
+        \${env ? '' : \`<button class="del-btn" onclick="delNode(\${storedNodes.indexOf(n)})" title="\${t('nodes.removeTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button>\`}
+      </span>
     \`;
 
     list.appendChild(row);
@@ -498,9 +569,8 @@ function renderNodes() {
     });
   });
 
-  document.getElementById('stat-total').textContent = all.length;
-  document.getElementById('stat-env').textContent = envNodes.length;
-  document.getElementById('stat-stored').textContent = storedNodes.length;
+  const nodeBadge = document.getElementById('tab-badge-nodes');
+  if (nodeBadge) nodeBadge.textContent = all.length ? String(all.length) : '';
 }
 
 function escHtml(s) {
@@ -512,6 +582,8 @@ function escHtml(s) {
 function renderTokens() {
   const list = document.getElementById('token-list');
   const entries = Object.entries(tokens);
+  const tokenBadge = document.getElementById('tab-badge-tokens');
+  if (tokenBadge) tokenBadge.textContent = entries.length ? String(entries.length) : '';
   if (entries.length === 0) {
     list.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:.75rem;padding:12px 0">' + t('tokens.empty') + '</div>';
     return;
@@ -528,11 +600,11 @@ function renderTokens() {
           <span class="badge">\${t('tokens.badge', { n: nodes.length })}</span>
         </div>
         <div class="token-acts">
-          <button class="btn btn-ghost btn-sm btn-icon" onclick="copyTokenUrl('\${tokenUrl}')" title="\${t('tokens.copyUrlTitle')}">⎘</button>
-          <button class="btn btn-ghost btn-sm btn-icon" onclick="showTokenQR('\${token}')" title="\${t('tokens.qrTitle')}">▦</button>
-          <button class="btn btn-ghost btn-sm btn-icon" onclick="rotateScopedToken('\${token}')" title="\${t('tokens.rotateTitle')}">🎲</button>
-          <button class="btn btn-ghost btn-sm btn-icon" onclick="editTokenNodes('\${token}')" title="\${t('tokens.editNodesTitle')}">✎</button>
-          <button class="btn btn-ghost btn-sm btn-icon" onclick="deleteToken('\${token}')" title="\${t('tokens.deleteTitle')}">✕</button>
+          <button class="btn btn-ghost btn-sm btn-icon" onclick="copyTokenUrl('\${tokenUrl}')" title="\${t('tokens.copyUrlTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+          <button class="btn btn-ghost btn-sm btn-icon" onclick="showTokenQR('\${token}')" title="\${t('tokens.qrTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg></button>
+          <button class="btn btn-ghost btn-sm btn-icon" onclick="rotateScopedToken('\${token}')" title="\${t('tokens.rotateTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
+          <button class="btn btn-ghost btn-sm btn-icon" onclick="editTokenNodes('\${token}')" title="\${t('tokens.editNodesTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>
+          <button class="btn btn-ghost btn-sm btn-icon" onclick="deleteToken('\${token}')" title="\${t('tokens.deleteTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button>
         </div>
       </div>
     \`;
@@ -767,6 +839,7 @@ async function saveTokenNodes() {
 
 // ── Rotate sub token ──
 async function rotateToken() {
+  if (!confirm(t("confirm.rotateSubToken"))) return;
   const { ok, data } = await api("PUT", "/api/sub-token");
   if (!ok) { toast("Failed to rotate token", "err"); return; }
   const base = new URL(subUrl).origin;
@@ -884,19 +957,11 @@ async function showTokenQR(token) {
   await showQR(\`\${origin}/sub?token=\${encodeURIComponent(token)}\`);
 }
 
-function resetPanels() {
-  for (const cfg of Object.values(PANELS)) {
-    const el = document.getElementById(cfg.el);
-    if (el) el.style.display = cfg.defaultOpen ? '' : 'none';
-  }
-  document.body.classList.remove('hide-sensitive');
-  syncPanelButtons();
-}
-
 // ── Hide sensitive ──
 function toggleHide() {
   document.body.classList.toggle('hide-sensitive');
-  syncPanelButtons();
+  const btn = document.getElementById('hide-btn');
+  if (btn) btn.classList.toggle('toggled', document.body.classList.contains('hide-sensitive'));
 }
 
 // ── Upstream sources ──
@@ -915,17 +980,20 @@ function renderUpstream(urls) {
   list.innerHTML = urls.map((u, i) => {
     const age = u.lastSync ? fmtTime(u.lastSync) : t('upstream.never');
     const status = u.lastError
-      ? \`<span style="color:var(--red)">\${escHtml(u.lastError)}</span>\`
-      : \`<span style="color:var(--green)">\${t('upstream.nodes', { n: u.nodeCount || 0 })}</span>\`;
+      ? \`<span class="upstream-badge err">\${escHtml(u.lastError)}</span>\`
+      : \`<span class="upstream-badge ok">\${t('upstream.nodes', { n: u.nodeCount || 0 })}</span>\`;
     const name = u.name || u.url.split('/').slice(0, 3).join('/');
-    return \`<div style="display:flex;align-items:center;gap:6px;padding:10px 0;border-bottom:1px solid var(--border)">
-      <div style="flex:1;min-width:0">
-        <div style="font-size:.74rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">\${escHtml(name)}</div>
-        <div style="font-size:.65rem;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">\${escHtml(u.url)}</div>
-        <div style="font-size:.62rem;color:var(--muted);margin-top:2px">\${age} · \${status}</div>
+    const showUrl = u.url && u.url !== name;
+    return \`<div class="upstream-row">
+      <div class="upstream-main">
+        <div class="upstream-name" title="\${escHtml(name)}">\${escHtml(name)}</div>
+        \${showUrl ? \`<div class="upstream-url" title="\${escHtml(u.url)}">\${escHtml(u.url)}</div>\` : ''}
+        <div class="upstream-meta">\${status}<span class="upstream-age">\${age}</span></div>
       </div>
-      <button class="btn btn-ghost btn-sm" onclick="syncUpstream(\${i})" style="flex-shrink:0">\${t('upstream.sync')}</button>
-      <button class="del-btn" onclick="deleteUpstream(\${i})" title="\${t('upstream.removeTitle')}" style="flex-shrink:0">✕</button>
+      <div class="upstream-acts">
+        <button class="btn btn-ghost btn-sm" onclick="syncUpstream(\${i})">\${t('upstream.sync')}</button>
+        <button class="del-btn" onclick="deleteUpstream(\${i})" title="\${t('upstream.removeTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button>
+      </div>
     </div>\`;
   }).join('');
 }
@@ -969,7 +1037,6 @@ async function deleteUpstream(idx) {
 }
 
 // ── Version check ──
-document.getElementById('ver-tag').textContent = 'v' + VERSION;
 
 // ETag 协商缓存：GitHub 304 响应不计入 API 配额 → 每次登录都查，新版立即可见
 const UPDATE_CACHE_KEY = 'sub_update_check';
@@ -1067,31 +1134,32 @@ async function clearAuditLog() {
 }
 
 // ── Theme toggle ──
-function updateThemeButton() {
-  const btn = document.getElementById('theme-btn');
-  if (!btn) return;
-  btn.textContent = document.documentElement.classList.contains('light')
-    ? t('theme.toDark')
-    : t('theme.toLight');
+function applyTheme(theme) {
+  document.documentElement.classList.toggle('light', theme === 'light');
+}
+
+function detectTheme() {
+  const stored = localStorage.getItem('sub_theme');
+  if (stored === 'light' || stored === 'dark') return stored;
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 }
 
 function initTheme() {
-  if (localStorage.getItem('sub_theme') === 'light') {
-    document.documentElement.classList.add('light');
+  applyTheme(detectTheme());
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    if (mq.addEventListener) {
+      mq.addEventListener('change', e => {
+        if (!localStorage.getItem('sub_theme')) applyTheme(e.matches ? 'light' : 'dark');
+      });
+    }
   }
-  updateThemeButton();
 }
 
 function toggleTheme() {
-  const html = document.documentElement;
-  if (html.classList.contains('light')) {
-    html.classList.remove('light');
-    localStorage.setItem('sub_theme', 'dark');
-  } else {
-    html.classList.add('light');
-    localStorage.setItem('sub_theme', 'light');
-  }
-  updateThemeButton();
+  const next = document.documentElement.classList.contains('light') ? 'dark' : 'light';
+  localStorage.setItem('sub_theme', next);
+  applyTheme(next);
 }
 
 // ── Close modals on bg click ──

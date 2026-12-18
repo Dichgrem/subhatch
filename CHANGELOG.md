@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [5.5.0] - 2026-12-19
+
+### Added
+- EN/CN UI localization with a language toggle (default Chinese, persisted in `localStorage` under `sub_lang`); dictionaries live in `src/i18n.js`
+- UI shell tests (`test/unit/ui.test.js`) covering tab/panel wiring, ARIA roles, hash routing and theme hooks
+
+### Changed
+- Redesigned UI shell: single rectangle with a top tab bar and hash routing (`#subscription`, `#client`, `#nodes`, `#tokens`, `#upstream`, `#upload`, `#log`), replacing the old show/hide topbar buttons; keyboard navigation with ARIA tabs
+- Split Access Tokens into its own tab; renamed sections/labels in EN and CN (Client → Config, Tokens → Groups, Upstream → Aggregate, Upload → Receive)
+- Refined dark theme and warm-paper light theme with improved contrast, system theme preference on first visit, and reduced-motion support
+- Replaced text/emoji glyphs with inline SVG icons (copy, QR, delete, edit, rotate, refresh); copy uses clipboard API with `execCommand` fallback
+- Embedded Syne and JetBrains Mono fonts inline (removed blocking Google Fonts import); version tag rendered statically
+- Top-anchored layout to prevent vertical jumps when switching tabs; nodes shown as a responsive card grid with host line; redesigned upstream cards; compact log panel; slimmer node input; centered login view
+
+### Fixed
+- Topbar button highlight no longer drifts out of sync with panel visibility
+- Clipboard copy no longer falls back to a `prompt()` dialog in Chrome/Edge
+- Subscription token rotation now asks for confirmation
+
 ## [5.4.0] - 2026-10-14
 
 ### Added

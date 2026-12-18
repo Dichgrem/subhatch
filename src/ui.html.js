@@ -54,11 +54,11 @@ ${CSS}
     </div>
     <div class="topbar">
       <div class="topbar-right">
-        <button class="btn btn-ghost btn-sm btn-toggled" id="sub-card-btn" onclick="togglePanel(this)" data-i18n="nav.sub">Sub</button>
+        <button class="btn btn-ghost btn-sm" id="sub-card-btn" onclick="togglePanel(this)" data-i18n="nav.sub">Sub</button>
         <button class="btn btn-ghost btn-sm" id="client-btn" onclick="togglePanel(this)" title="Show Client URL" data-i18n-title="nav.clientTitle" data-i18n="nav.client">Client</button>
         <button class="btn btn-ghost btn-sm" id="upstream-btn" onclick="togglePanel(this)" title="Show Upstream Sources" data-i18n-title="nav.upstreamTitle" data-i18n="nav.upstream">Upstream</button>
         <button class="btn btn-ghost btn-sm" id="upload-btn" onclick="togglePanel(this)" title="Show Node Upload" data-i18n-title="nav.uploadTitle" data-i18n="nav.upload">Upload</button>
-        <button class="btn btn-ghost btn-sm btn-toggled" id="node-card-btn" onclick="togglePanel(this)" data-i18n="nav.nodes">Nodes</button>
+        <button class="btn btn-ghost btn-sm" id="node-card-btn" onclick="togglePanel(this)" data-i18n="nav.nodes">Nodes</button>
         <button class="btn btn-ghost btn-sm" id="log-btn" onclick="togglePanel(this)" title="Show Audit Log" data-i18n-title="nav.logTitle" data-i18n="nav.log">Log</button>
         <button class="btn btn-ghost btn-sm" id="hide-btn" onclick="toggleHide()" data-i18n="nav.hide">Hide</button>
         <button class="btn btn-ghost btn-sm" onclick="doLogout()" data-i18n="nav.logout">Logout</button>
@@ -297,6 +297,16 @@ function toggleLang() {
 // ⚠️ 与 shared.js VALID_SCHEMES 保持同步（浏览器端内联代码无法 import 服务端模块）
 const SCHEMES = ['vless://','vmess://','trojan://','ss://','ssr://','hysteria2://','hy2://','tuic://','anytls://','naive://'];
 
+// ── Topbar panels ──
+const PANELS = {
+  'sub-card-btn':  { el: 'sub-card', defaultOpen: true },
+  'client-btn':    { el: 'client-section', onShow: setClientUrl },
+  'upstream-btn':  { el: 'upstream-section', onShow() { loadUpstream(); loadUploadUrl(); } },
+  'upload-btn':    { el: 'upload-section', onShow() { loadUploadUrl(); } },
+  'node-card-btn': { el: 'node-card', defaultOpen: true },
+  'log-btn':       { el: 'log-section', onShow: loadAuditLog },
+};
+
 // ── Boot ──
 ;(async () => {
   initLang();
@@ -311,23 +321,25 @@ const SCHEMES = ['vless://','vmess://','trojan://','ss://','ssr://','hysteria2:/
 })();
 
 // ── Views ──
-const PANELS = {
-  'sub-card-btn':  { el: 'sub-card' },
-  'client-btn':    { el: 'client-section', onShow: setClientUrl },
-  'upstream-btn':  { el: 'upstream-section', onShow() { loadUpstream(); loadUploadUrl(); } },
-  'upload-btn':    { el: 'upload-section', onShow() { loadUploadUrl(); } },
-  'node-card-btn': { el: 'node-card' },
-  'log-btn':       { el: 'log-section', onShow: loadAuditLog },
-};
+function syncPanelButtons() {
+  for (const [btnId, cfg] of Object.entries(PANELS)) {
+    const btn = document.getElementById(btnId);
+    const el = document.getElementById(cfg.el);
+    if (!btn || !el) continue;
+    btn.classList.toggle('btn-toggled', el.style.display !== 'none');
+  }
+  const hideBtn = document.getElementById('hide-btn');
+  if (hideBtn) hideBtn.classList.toggle('btn-toggled', document.body.classList.contains('hide-sensitive'));
+}
 
 function togglePanel(btn) {
   const cfg = PANELS[btn.id];
   if (!cfg) return;
   const el = document.getElementById(cfg.el);
-  const show = el.style.display === 'none';
-  el.style.display = show ? '' : 'none';
-  btn.classList.toggle('btn-toggled', show);
-  if (show && cfg.onShow) cfg.onShow();
+  const open = el.style.display === 'none';
+  el.style.display = open ? '' : 'none';
+  syncPanelButtons();
+  if (open && cfg.onShow) cfg.onShow();
 }
 
 function switchView(id) {
@@ -337,6 +349,8 @@ function switchView(id) {
   if (id === 'v-login') {
     resetPanels();
     document.getElementById('login-err').textContent = '';
+  } else if (id === 'v-main') {
+    syncPanelButtons();
   }
 }
 
@@ -843,15 +857,18 @@ async function showTokenQR(token) {
 }
 
 function resetPanels() {
-  document.querySelectorAll('#log-section, #upstream-section, #client-section, #upload-section').forEach(el => el.style.display = 'none');
-  document.querySelectorAll('#log-btn, #upstream-btn, #client-btn, #upload-btn, #hide-btn, #node-card-btn, #sub-card-btn').forEach(btn => btn.classList.remove('btn-toggled'));
+  for (const cfg of Object.values(PANELS)) {
+    const el = document.getElementById(cfg.el);
+    if (el) el.style.display = cfg.defaultOpen ? '' : 'none';
+  }
   document.body.classList.remove('hide-sensitive');
+  syncPanelButtons();
 }
 
 // ── Hide sensitive ──
 function toggleHide() {
   document.body.classList.toggle('hide-sensitive');
-  document.getElementById('hide-btn').classList.toggle('btn-toggled', document.body.classList.contains('hide-sensitive'));
+  syncPanelButtons();
 }
 
 // ── Upstream sources ──

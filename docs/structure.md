@@ -14,6 +14,7 @@ subhatch/
 │   ├── momo.js           # OpenWrt-momo config.json generator
 │   ├── mihomo.js         # Mihomo YAML config generator
 │   ├── i18n.js           # Web UI localization dictionaries (en / zh)
+│   ├── fonts.js          # Embedded base64 web fonts CSS
 │   ├── ui.html.js        # Web UI HTML template + JavaScript
 │   └── css.js            # Web UI stylesheet
 ├── api/
@@ -21,7 +22,7 @@ subhatch/
 │   └── node.js           # Node.js HTTP server
 ├── test/                 # Automated tests (node:test, zero deps)
 │   ├── lib/              # Test helpers (server lifecycle + API)
-│   ├── unit/             # Unit tests (shared.js, export.js)
+│   ├── unit/             # Unit tests (shared, export, mihomo, i18n, ui)
 │   ├── api/              # HTTP endpoint tests
 │   └── integration/      # End-to-end flow
 ├── docs/                 # Documentation

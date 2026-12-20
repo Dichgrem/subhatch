@@ -58,7 +58,7 @@ export async function startServer(opts = {}) {
 		child.stderr.on("data", (d) => { output += d.toString(); });
 
 		const check = () => {
-			const m = output.match(/Listening on http:\/\/0\.0\.0\.0:(\d+)/);
+			const m = output.match(/\[subhatch\] Listening on port (\d+)/);
 			if (m) {
 				clearTimeout(timeout);
 				settled = true;

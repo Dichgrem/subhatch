@@ -17,19 +17,19 @@ Supports **VLESS · VMess · Trojan · Shadowsocks · Hysteria2 · TUIC · AnyTL
 
 ## Features
 
-- **Multi-platform** — Cloudflare Workers, Node.js / Docker
+- **Multi-platform** — Cloudflare Workers, Node.js / Docker (works on intranet IP:port without a domain)
 - **Web UI** — login, node CRUD, bulk paste, light/dark mode, English/中文 switch, mobile responsive
 - **Secure admin** — session tokens, brute-force rate limiting (10 attempts / 15 min), SSRF protection
 - **Token-gated subscription** — subscription URL with secret token, scoped tokens per node set
 - **Multi-node input** — paste one or many URIs (newline/pipe-separated) or base64 subscription
 - **Node QR & copy** — individual QR code and copy button per node row
-- **Upstream import** — subscribe to external URLs, merge into export
-- **Config export** — sing-box outbound JSON, plus full config.json for Kernel, Windows and Android (SFA) ([usage](docs/usage.md#android-sfa))
+- **Upstream import** — subscribe to external URLs; each airport can be exported as its own group, and client refreshes sync that source
+- **Config export** — Mihomo YAML and sing-box JSON for Windows / Android / Linux, plus OpenWrt-momo; 4 presets (IPv4/IPv4+6 × RealIP/FakeIP)
+- **Group export** — Client export dropdown filters by scoped group or individual aggregated airport sources ([usage](docs/usage.md#mihomo-yaml))
 - **Node upload API** — `POST /api/upload` with auto-generated token
-- **Momo export** — OpenWrt-momo full config with 4 presets
-- **Android (SFA) export** — full config with per-app proxy (`includePackage` / `excludePackage`) and `overrideAndroidVpn`
+- **Android export options** — per-app proxy (`includePackage` / `excludePackage`) and `overrideAndroidVpn` for sing-box on Android
 - **Audit log** — color-coded admin operation history with IP
-- **Hidden info mode** — hide sensitive text for screenshots
+- **Hidden info mode** — hide sensitive text, node names/IPs, tokens and URLs for screenshots
 - **Version update check** — GitHub release notification in UI
 - **Zero dependencies** — plain ES Modules, no npm install needed
 - **Pre-hashed passwords** — PBKDF2-SHA256 with per-deployment salt, legacy SHA-256 hex fallback

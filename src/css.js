@@ -222,7 +222,6 @@ select.select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--bg-sof
 .btn-primary:hover{opacity:.88;box-shadow:0 4px 24px rgba(139,127,255,.35)}
 .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
 .btn-ghost:hover{border-color:var(--accent);color:var(--text)}
-.btn-toggled,.btn-toggled:hover{border-color:var(--accent);color:var(--accent)}
 .btn-sm{padding:7px 14px;font-size:.72rem}
 .btn-icon{padding:7px 10px}
 .btn svg{width:14px;height:14px;display:block;flex-shrink:0}
@@ -292,7 +291,6 @@ select.select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--bg-sof
 .node-name{font-size:.76rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .node-host{font-family:var(--mono);font-size:.6rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .node-acts{display:flex;align-items:center;gap:2px;flex-shrink:0}
-.node-src{font-size:.62rem;color:var(--muted)}
 .del-btn,.qr-btn,.copy-btn{
   background:none;border:none;cursor:pointer;
   color:var(--muted);font-size:1rem;padding:2px 6px;border-radius:5px;
@@ -312,7 +310,6 @@ select.select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--bg-sof
 
 /* ── badge ── */
 .badge{display:inline-block;font-size:.62rem;padding:2px 8px;border-radius:5px;background:rgba(74,222,128,.12);color:var(--green)}
-.badge.warn{background:rgba(251,191,36,.12);color:var(--amber)}
 
 hr{border:none;border-top:1px solid var(--border);margin:18px 0}
 

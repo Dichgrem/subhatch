@@ -60,7 +60,7 @@ Paste this URL into your client's subscription field (FlClash, Clash verge rev, 
 
 ### Hide Mode
 
-The **Hide** icon in the header masks sensitive content: node names become `•••••••`, subscription/config URLs show `Hidden for screenshot`. Useful for sharing screenshots without exposing private data.
+The **Hide** icon in the header masks sensitive content: node names and node IP/host lines become `•••••••`, subscription/config/upload URLs show `Hidden for screenshot`. Useful for sharing screenshots without exposing private data.
 
 ---
 
@@ -107,9 +107,9 @@ https://your-domain.com/api/export/momo?token=<sub_token>&preset=ipv4only_realip
 
 ---
 
-## sing-box Kernel (HPC)
+## Linux (sing-box kernel)
 
-Open the **Client** tab and select **Kernel (HPC/Linux)** in the platform dropdown. Generates config for the sing-box kernel on Linux desktop / HPC (`/etc/sing-box/config.json`).
+Open the **Client** tab, choose **sing-box** in the core dropdown, and select **Linux** in the platform dropdown. Generates config for the sing-box kernel on Linux desktop / HPC (`/etc/sing-box/config.json`).
 
 Same 4 presets as Momo. Key differences:
 
@@ -134,7 +134,7 @@ https://your-domain.com/api/export/kernel?token=<sub_token>&preset=ipv4only_real
 
 ## Windows
 
-Open the **Client** tab and select **Windows** in the platform dropdown. Generates a complete `config.json` for sing-box on Windows desktop.
+Open the **Client** tab, choose **sing-box** in the core dropdown, and select **Windows** in the platform dropdown. Generates a complete `config.json` for sing-box on Windows desktop.
 
 Same 4 presets as Kernel. Differences from Kernel: `strict_route: true`, Clash API on port 9090, and a relative `cache.db`.
 
@@ -146,13 +146,13 @@ https://your-domain.com/api/export/windows?token=<sub_token>&preset=ipv4only_rea
 
 ---
 
-## Android (SFA)
+## Android (sing-box)
 
-Open the **Client** tab and select **Android (SFA)** in the platform dropdown. Generates a complete `config.json` for the official [sing-box for Android](https://github.com/SagerNet/sing-box-for-android) app.
+Open the **Client** tab, choose **sing-box** in the core dropdown, and select **Android** in the platform dropdown. Generates a complete `config.json` for the official [sing-box for Android](https://github.com/SagerNet/sing-box-for-android) app.
 
 Same 4 presets as the other platforms. Key differences from Windows:
 
-| Feature | Windows | Android (SFA) |
+| Feature | Windows | Android |
 |---------|---------|---------------|
 | TUN interface name | `stun` | omitted (Android VpnService owns the device) |
 | Per-app proxy | — | `include_package` / `exclude_package` |
@@ -186,7 +186,7 @@ Per-app proxy can also be overridden from SFA's own "Overrides" settings.
 
 ## Mihomo (YAML)
 
-Open the **Client** tab, choose **Mihomo** in the core dropdown, then pick Windows, Android (CMFA/FlClash), or Kernel (HPC/Linux). Mihomo configs are returned as YAML ready for Mihomo-based clients and kernel.
+Open the **Client** tab, choose **Mihomo** in the core dropdown, then pick Windows (desktop), Android (CMFA/FlClash), or Linux (kernel). Mihomo configs are returned as YAML ready for Mihomo-based clients and kernel.
 
 Presets are the same 4 options (`IPv4 + RealIP`, `IPv4 + FakeIP`, `IPv4+6 + RealIP`, `IPv4+6 + FakeIP`).
 
@@ -248,7 +248,7 @@ Open the **Upstream** tab. Import external subscription URLs as upstream sources
 
 You have nodes from another subscription provider and want them included in subhatch's Momo / Kernel exports. Add their subscription URL as an upstream source — each export will automatically pull and merge those nodes into the `GLOBAL` selector.
 
-Upstream nodes are invisible to scoped tokens — only the primary token (momo/kernel exports) sees them.
+Upstream nodes are invisible to scoped tokens — only the primary token (or an admin session) can export them. In the Client export dropdown each upstream source can also be selected as its own group; client refreshes of that group URL sync the selected source.
 
 ### Adding a Source
 

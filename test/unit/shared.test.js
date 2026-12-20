@@ -115,6 +115,22 @@ describe("isPrivateHost", () => {
 	}
 });
 
+describe("clientIP", () => {
+	it("normalizes IPv4-mapped IPv6 addresses", () => {
+		const req = new Request("http://localhost/", {
+			headers: { "CF-Connecting-IP": "::ffff:192.168.1.5" },
+		});
+		assert.equal(shared.clientIP(req), "192.168.1.5");
+	});
+
+	it("falls back through forwarded headers", () => {
+		const req = new Request("http://localhost/", {
+			headers: { "X-Forwarded-For": "10.0.0.8, 10.0.0.1" },
+		});
+		assert.equal(shared.clientIP(req), "10.0.0.8");
+	});
+});
+
 describe("parseEnvNodes", () => {
 	it("empty → []", () => {
 		assert.deepEqual(shared.parseEnvNodes(""), []);

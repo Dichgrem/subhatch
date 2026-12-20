@@ -68,6 +68,23 @@ describe("POST /api/upstream", () => {
 	});
 });
 
+describe("Upstream audit logging", () => {
+	it("does not log full upstream URL/query token in audit detail", async () => {
+		const added = await api("/api/upstream", {
+			method: "POST",
+			token,
+			body: { url: "http://10.0.0.1/sub?token=supersecret123" },
+			baseUrl,
+		});
+		assert.equal(added.status, 200);
+		const { data } = await api("/api/audit-log", { token, baseUrl });
+		const entry = data.log.find((e) => e.action === "upstream-add");
+		assert(entry);
+		assert.doesNotMatch(entry.detail, /supersecret123/);
+		assert.match(entry.detail, /10\.0\.0\.1/);
+	});
+});
+
 describe("POST /api/upstream/sync", () => {
 	it("syncs all", async () => {
 		const { status } = await api("/api/upstream/sync", {

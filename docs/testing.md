@@ -1,6 +1,6 @@
 # Testing
 
-127 automated tests using Node.js built-in `node:test` + `node:assert`. Zero dependencies.
+164 automated tests using Node.js built-in `node:test` + `node:assert`. Zero dependencies.
 
 ## Quick Start
 
@@ -22,14 +22,15 @@ test/
 │   └── helpers.js            # Server lifecycle + API helper
 ├── unit/
 │   ├── shared.test.js        # Crypto, IP filters, parsing (43 tests)
-│   ├── export.test.js        # Protocol parsers (14 tests)
+│   ├── export.test.js        # Protocol parsers
+│   ├── mihomo.test.js        # Mihomo YAML generator
 │   ├── i18n.test.js          # Locale key parity + UI i18n wiring
 │   └── ui.test.js            # Rail tabs, hash routing, theme hooks
 ├── api/
 │   ├── auth.test.js          # POST /api/login, /api/logout
 │   ├── nodes.test.js         # GET/PUT /api/nodes
 │   ├── sub.test.js           # /sub, scoped tokens CRUD
-│   ├── export.test.js        # /api/export/sing-box, /momo, /kernel, /windows, /android
+│   ├── export.test.js        # /api/export/sing-box, /momo, /kernel, /windows, /android, /mihomo, source groups
 │   ├── upload.test.js        # POST /api/upload, /api/upload-token
 │   ├── upstream.test.js      # Upstream CRUD + sync + SSRF guard
 │   └── audit.test.js         # Audit log read/clear
@@ -85,16 +86,11 @@ describe("GET /api/example", () => {
 
 ## Test coverage
 
-| Area | Tests |
+| Area | Test files |
 |---|---|
-| Shared helpers (crypto, IP filters, parsing) | 43 |
-| Protocol parsers (8 protocols) | 14 |
-| Auth (login, logout, session) | 6 |
-| Nodes CRUD | 6 |
-| Subscriptions + scoped tokens | 10 |
-| Export endpoints (3 formats) | 7 |
-| Upload API | 6 |
-| Upstream CRUD + SSRF guard | 7 |
-| Audit log | 4 |
-| End-to-end flow | 12 |
-| **Total** | **119** |
+| Shared helpers (crypto, IP filters, parsing, clientIP) | `test/unit/shared.test.js` |
+| Protocol parsers | `test/unit/export.test.js` |
+| Mihomo generator | `test/unit/mihomo.test.js` |
+| i18n / UI shell | `test/unit/i18n.test.js`, `test/unit/ui.test.js` |
+| Auth, nodes, subscriptions, upload, upstream, audit | `test/api/*.test.js` |
+| End-to-end flow | `test/integration/full.test.js` |

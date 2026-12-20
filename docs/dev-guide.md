@@ -24,8 +24,8 @@ just run
 | `just test` | Run full test suite (unit + API + integration) |
 | `just test-unit` | Run unit tests only (fast, no server needed) |
 | `just run` | Start Node.js adapter locally on :3000 |
-| `just docker-build` | Build Docker image |
 | `just clean` | Remove `data.json` |
+| `just deploy` | Deploy to Cloudflare Workers |
 
 ## Code Overview
 
@@ -41,6 +41,7 @@ Source modules in `src/`:
 - **`momo.js`** — OpenWrt-momo config.json generator
 - **`mihomo.js`** — Mihomo (Clash.Meta) YAML config generator
 - **`i18n.js`** — Web UI localization dictionaries (en / zh)
+- **`fonts.js`** — Embedded base64 web fonts CSS
 - **`ui.html.js`** — Web UI HTML template + inline JavaScript
 - **`css.js`** — Web UI stylesheet
 
@@ -48,7 +49,7 @@ Platform adapters live in `api/`:
 - `api/cloudflare.js` — Cloudflare Workers (KV binding)
 - `api/node.js` — Node.js HTTP server (file-based store)
 
-Each adapter normalizes the platform environment and passes a standard `{ ADMIN_PASSWORD, SUB_TOKEN, VLESS_NODES, store }` object to `handleRequest()`.
+Each adapter normalizes the platform environment and passes a standard `{ ADMIN_PASSWORD, SUB_TOKEN, UPLOAD_TOKEN, VLESS_NODES, store }` object to `handleRequest()`.
 
 ## Adding a New Platform
 

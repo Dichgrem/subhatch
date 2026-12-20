@@ -152,12 +152,13 @@ export function normalizePreset(p) {
 }
 
 export function clientIP(req) {
-	return (
+	let ip =
 		req.headers.get("CF-Connecting-IP") ||
 		req.headers.get("X-Forwarded-For")?.split(",")[0].trim() ||
 		req.headers.get("X-Real-IP") ||
-		"unknown"
-	);
+		"unknown";
+	ip = ip.trim() || "unknown";
+	return ip.startsWith("::ffff:") ? ip.slice(7) : ip;
 }
 
 // ── SSRF guard ──

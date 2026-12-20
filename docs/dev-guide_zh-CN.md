@@ -24,8 +24,8 @@ just run
 | `just test` | 运行全部测试（单元 + API + 集成） |
 | `just test-unit` | 仅运行单元测试（快速，无需服务器） |
 | `just run` | 本地启动 Node.js 适配器（:3000） |
-| `just docker-build` | 构建 Docker 镜像 |
 | `just clean` | 删除 `data.json` |
+| `just deploy` | 部署到 Cloudflare Workers |
 
 ## 代码概述
 
@@ -41,6 +41,7 @@ just run
 - **`momo.js`** — OpenWrt-momo config.json 生成器
 - **`mihomo.js`** — Mihomo (Clash.Meta) YAML 配置生成器
 - **`i18n.js`** — Web UI 本地化字典（en / zh）
+- **`fonts.js`** — 内嵌 base64 字体 CSS
 - **`ui.html.js`** — Web UI HTML 模板 + 内联 JavaScript
 - **`css.js`** — Web UI 样式表
 
@@ -48,7 +49,7 @@ just run
 - `api/cloudflare.js` — Cloudflare Workers（KV 绑定）
 - `api/node.js` — Node.js HTTP 服务器（文件存储）
 
-每个适配器规范化平台环境，将 `{ ADMIN_PASSWORD, SUB_TOKEN, VLESS_NODES, store }` 传递给 `handleRequest()`。
+每个适配器规范化平台环境，将 `{ ADMIN_PASSWORD, SUB_TOKEN, UPLOAD_TOKEN, VLESS_NODES, store }` 传递给 `handleRequest()`。
 
 ## 添加新平台
 

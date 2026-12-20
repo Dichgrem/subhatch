@@ -107,9 +107,9 @@ https://你的域名/api/export/momo?token=<sub_token>&preset=ipv4only_realip
 
 ---
 
-## sing-box Kernel (HPC)
+## Linux（sing-box 内核）
 
-打开 **Client** 标签并在平台下拉中选择 **Kernel (HPC/Linux)**。用于 Linux 桌面 / HPC 上的 sing-box 内核（`/etc/sing-box/config.json`）。
+打开 **Client** 标签，核心下拉选择 **sing-box**，再在平台下拉中选择 **Linux**。用于 Linux 桌面 / HPC 上的 sing-box 内核（`/etc/sing-box/config.json`）。
 
 同样 4 种预设，与 Momo 的区别：
 
@@ -134,7 +134,7 @@ https://你的域名/api/export/kernel?token=<sub_token>&preset=ipv4only_realip
 
 ## Windows
 
-打开 **Client** 标签并在平台下拉中选择 **Windows**。用于生成 Windows 桌面上 sing-box 的完整 `config.json`。
+打开 **Client** 标签，核心下拉选择 **sing-box**，再在平台下拉中选择 **Windows**。用于生成 Windows 桌面上 sing-box 的完整 `config.json`。
 
 同样 4 种预设。与 Kernel 的区别：`strict_route: true`、Clash API 端口 9090、相对路径 `cache.db`。
 
@@ -146,13 +146,13 @@ https://你的域名/api/export/windows?token=<sub_token>&preset=ipv4only_realip
 
 ---
 
-## Android (SFA)
+## Android（sing-box）
 
-打开 **Client** 标签并在平台下拉中选择 **Android (SFA)**。用于生成官方 [sing-box for Android](https://github.com/SagerNet/sing-box-for-android) 应用的完整 `config.json`。
+打开 **Client** 标签，核心下拉选择 **sing-box**，再在平台下拉中选择 **Android**。用于生成官方 [sing-box for Android](https://github.com/SagerNet/sing-box-for-android) 应用的完整 `config.json`。
 
 同样 4 种预设。与 Windows 的主要区别：
 
-| 特性 | Windows | Android (SFA) |
+| 特性 | Windows | Android |
 |------|---------|---------------|
 | TUN 接口名 | `stun` | 省略（由 Android VpnService 托管）|
 | 分应用代理 | — | `include_package` / `exclude_package` |
@@ -186,7 +186,7 @@ https://你的域名/api/export/android?token=<sub_token>&preset=ipv4only_realip
 
 ## Mihomo (YAML)
 
-打开 **Client** 标签，先在核心下拉中选择 **Mihomo**，再选择 Windows、Android (CMFA/FlClash) 或 Kernel (HPC/Linux)。Mihomo 导出为 YAML 配置，可直接用于 Mihomo 客户端或内核。
+打开 **Client** 标签，先在核心下拉中选择 **Mihomo**，再选择 Windows（桌面）、Android（CMFA/FlClash）或 Linux（内核）。Mihomo 导出为 YAML 配置，可直接用于 Mihomo 客户端或内核。
 
 预设与其他平台一致，共 4 种（`IPv4 + RealIP` / `IPv4 + FakeIP` / `IPv4+6 + RealIP` / `IPv4+6 + FakeIP`）。
 

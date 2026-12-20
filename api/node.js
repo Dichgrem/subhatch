@@ -10,6 +10,7 @@
  * Environment variables:
  *   ADMIN_PASSWORD   — required
  *   SUB_TOKEN        — optional
+ *   UPLOAD_TOKEN     — optional, enables POST /api/upload
  *   VLESS_NODES      — optional, pipe/newline separated
  *   PORT             — default 3000
  *   DATA_FILE        — path to JSON store, default ./data.json
@@ -17,6 +18,7 @@
 
 import fs from "node:fs/promises";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { handleRequest } from "../src/core.js";
 
@@ -57,7 +59,13 @@ async function saveDB() {
 	_writeLock = new Promise((res) => (next = res));
 	if (prev) await prev;
 	try {
-		await fs.writeFile(DATA_FILE, JSON.stringify(_db, null, 2), "utf8");
+		await fs.writeFile(DATA_FILE, JSON.stringify(_db, null, 2), {
+			encoding: "utf8",
+			mode: 0o600,
+		});
+		try {
+			await fs.chmod(DATA_FILE, 0o600);
+		} catch {}
 	} finally {
 		next();
 	}
@@ -93,16 +101,40 @@ function makeFileStore() {
 }
 
 // ─── Node.js Request → Web API Request adapter ───────────────────────────────
+function firstHeader(value) {
+	if (!value) return "";
+	const raw = Array.isArray(value) ? value[0] : value;
+	return String(raw).split(",")[0].trim();
+}
+
+function normalizeIP(ip) {
+	const s = String(ip || "unknown").trim();
+	return s.startsWith("::ffff:") ? s.slice(7) : s;
+}
+
 function nodeToWebRequest(req, body) {
-	const host = req.headers.host || "localhost";
-	const proto = req.headers["x-forwarded-proto"] === "https" ? "https" : "http";
+	const host =
+		firstHeader(req.headers["x-forwarded-host"]) ||
+		req.headers.host ||
+		`localhost:${process.env.PORT || 3000}`;
+	const proto =
+		firstHeader(req.headers["x-forwarded-proto"]).toLowerCase() === "https"
+			? "https"
+			: "http";
 	const url = `${proto}://${host}${req.url}`;
 	const headers = new Headers();
 	for (const [k, v] of Object.entries(req.headers)) {
 		if (typeof v === "string") headers.set(k, v);
 		else if (Array.isArray(v)) for (const val of v) headers.append(k, val);
 	}
-	headers.set("CF-Connecting-IP", req.socket.remoteAddress || "unknown");
+	const remote = normalizeIP(req.socket.remoteAddress || "unknown");
+	let clientAddr = remote;
+	// Local reverse proxy (nginx/caddy on the same host): trust its forwarded IP.
+	if (remote === "127.0.0.1" || remote === "::1") {
+		const forwarded = firstHeader(req.headers["x-forwarded-for"]);
+		if (forwarded) clientAddr = normalizeIP(forwarded);
+	}
+	headers.set("CF-Connecting-IP", clientAddr);
 	return new Request(url, {
 		method: req.method,
 		headers,
@@ -168,8 +200,16 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(Number(PORT), () => {
 	const addr = server.address();
-	console.log(`[subhatch] Listening on http://0.0.0.0:${addr.port}`);
+	const port = addr.port;
+	console.log(`[subhatch] Listening on port ${port}`);
+	console.log(`[subhatch] Local URL: http://localhost:${port}/`);
+	for (const entries of Object.values(os.networkInterfaces())) {
+		for (const ni of entries || []) {
+			if (!ni.internal && ni.family === "IPv4")
+				console.log(`[subhatch] LAN URL:   http://${ni.address}:${port}/`);
+		}
+	}
 	console.log(
-		`[subhatch] Sub URL: http://0.0.0.0:${addr.port}/sub${SUB_TOKEN ? `?token=${SUB_TOKEN}` : ""}`,
+		`[subhatch] Subscription auth: ${SUB_TOKEN ? "enabled (token required)" : "disabled (public)"}`,
 	);
 });

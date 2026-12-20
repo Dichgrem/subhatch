@@ -45,6 +45,14 @@ export async function loadAllUpstreamNodes(store) {
 	return all;
 }
 
+function sourceLabel(url) {
+	try {
+		return new URL(url).host;
+	} catch {
+		return "upstream";
+	}
+}
+
 // ── Sync ──
 export async function syncOneUpstream(u, store) {
 	try {
@@ -121,7 +129,12 @@ export async function handleAddUpstream(req, env) {
 	await syncOneUpstream(entry, env.store);
 	urls.push(entry);
 	await saveUpstreamUrls(env.store, urls);
-	await appendAudit(env.store, "upstream-add", clientIP(req), name || url);
+	await appendAudit(
+		env.store,
+		"upstream-add",
+		clientIP(req),
+		name || sourceLabel(url),
+	);
 	return jsonResp({ entry, ok: true });
 }
 
@@ -142,7 +155,7 @@ export async function handleDeleteUpstream(req, env) {
 		env.store,
 		"upstream-delete",
 		clientIP(req),
-		removed.name || removed.url,
+		removed.name || sourceLabel(removed.url),
 	);
 	return jsonResp({ ok: true });
 }

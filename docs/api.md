@@ -31,7 +31,7 @@ Most `/api/*` endpoints require a valid session token. Exceptions: `/api/login` 
 | PUT    | `/api/sub-tokens`        | Update a scoped token              |
 | DELETE | `/api/sub-tokens`        | Delete a scoped token              |
 | GET    | `/api/audit-log`         | List audit log entries (500 max)   |
-| DELETE | `/api/audit-log`         | Clear all audit log entries
+| DELETE | `/api/audit-log`         | Clear all audit log entries       |
 | GET    | `/api/upload-token`      | View current upload token          |
 | PUT    | `/api/upload-token`      | Rotate upload token                |
 | GET    | `/api/upstream`          | List upstream subscription sources |
@@ -65,14 +65,6 @@ The **primary** token (set via `SUB_TOKEN` env var, `sub:token` KV key, or rotat
 - Nodes with the same `#fragment` name get a `-2` / `-3` suffix appended
 - Uploads are recorded in the audit log as `upload`
 - Invalid tokens are rate-limited (shares the global 10/15min counter)
-
-Scoped tokens allow sharing specific nodes with different people. Each scoped token has:
-- `name` — optional display name
-- `nodes` — array of node URIs this token can access
-
-When a scoped token is used with `/sub?token=<scoped>`, only the assigned nodes are returned.
-
-The **primary** token (set via `SUB_TOKEN` env var, `sub:token` KV key, or rotated via `/api/sub-token`) grants access to **all** nodes.
 
 ## POST /api/sub-tokens
 
@@ -131,7 +123,7 @@ DELETE /api/sub-tokens?token=<48-char-hex>
 
 - `POST /api/login`: 10 wrong attempts / 15 min per IP
 - `GET /sub`: invalid tokens count toward the same 10-attempt / 15 min per IP limit
-- `GET /api/export/momo`, `GET /api/export/kernel`, `GET /api/export/mihomo/*`: invalid `?token=` also shares the same counter
+- `GET /api/export/momo`, `GET /api/export/kernel`, `GET /api/export/windows`, `GET /api/export/android`, `GET /api/export/mihomo/*`: invalid `?token=` also shares the same counter
 - `POST /api/upload`: invalid `?token=` shares the same counter; valid upload clears it
 - After 10 failures, returns `429 Too many requests`
 - Only login or valid upload/export access clears the counter

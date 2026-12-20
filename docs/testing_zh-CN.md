@@ -1,6 +1,6 @@
 # 测试
 
-127 项自动化测试，使用 Node.js 内置的 `node:test` + `node:assert`。零依赖。
+164 项自动化测试，使用 Node.js 内置的 `node:test` + `node:assert`。零依赖。
 
 ## 快速开始
 
@@ -22,14 +22,15 @@ test/
 │   └── helpers.js            # 服务器生命周期 + API 封装
 ├── unit/
 │   ├── shared.test.js        # 加密、IP 过滤、解析（43 项）
-│   ├── export.test.js        # 协议解析器（14 项）
+│   ├── export.test.js        # 协议解析器
+│   ├── mihomo.test.js        # Mihomo YAML 生成器
 │   ├── i18n.test.js          # 语言 key 一致性 + UI i18n 接入
 │   └── ui.test.js            # 导航轨、hash 路由、主题钩子
 ├── api/
 │   ├── auth.test.js          # POST /api/login, /api/logout
 │   ├── nodes.test.js         # GET/PUT /api/nodes
 │   ├── sub.test.js           # /sub, 作用域令牌 CRUD
-│   ├── export.test.js        # /api/export/sing-box, /momo, /kernel, /windows, /android
+│   ├── export.test.js        # /api/export/sing-box, /momo, /kernel, /windows, /android, /mihomo, source 分组
 │   ├── upload.test.js        # POST /api/upload, /api/upload-token
 │   ├── upstream.test.js      # 上游 CRUD + sync + SSRF 防护
 │   └── audit.test.js         # 审计日志读取/清空
@@ -85,16 +86,11 @@ describe("GET /api/example", () => {
 
 ## 测试覆盖
 
-| 区域 | 数量 |
+| 范围 | 测试文件 |
 |---|---|
-| 通用工具（加密、IP 过滤、解析） | 43 |
-| 协议解析器（8 种协议） | 14 |
-| 认证（登录、登出、会话） | 6 |
-| 节点 CRUD | 6 |
-| 订阅 + 作用域令牌 | 10 |
-| 导出端点（3 种格式） | 7 |
-| 上传 API | 6 |
-| 上游 CRUD + SSRF 防护 | 7 |
-| 审计日志 | 4 |
-| 端到端流程 | 12 |
-| **总计** | **119** |
+| 共享工具（加密、IP 过滤、解析、clientIP） | `test/unit/shared.test.js` |
+| 协议解析器 | `test/unit/export.test.js` |
+| Mihomo 生成器 | `test/unit/mihomo.test.js` |
+| i18n / UI 外壳 | `test/unit/i18n.test.js`、`test/unit/ui.test.js` |
+| 登录、节点、订阅、上传、上游、审计 | `test/api/*.test.js` |
+| 端到端流程 | `test/integration/full.test.js` |

@@ -14,6 +14,7 @@ subhatch/
 │   ├── momo.js           # OpenWrt-momo config.json 生成器
 │   ├── mihomo.js         # Mihomo YAML 配置生成器
 │   ├── i18n.js           # Web UI 本地化字典（en / zh）
+│   ├── fonts.js          # 内嵌 base64 字体 CSS
 │   ├── ui.html.js        # Web UI HTML 模板 + JavaScript
 │   └── css.js            # Web UI 样式表
 ├── api/
@@ -21,7 +22,7 @@ subhatch/
 │   └── node.js           # Node.js HTTP 服务器
 ├── test/                 # 自动化测试（node:test，零依赖）
 │   ├── lib/              # 测试工具（服务器生命周期 + API）
-│   ├── unit/             # 单元测试（shared.js, export.js）
+│   ├── unit/             # 单元测试（shared、export、mihomo、i18n、ui）
 │   ├── api/              # HTTP 端点测试
 │   └── integration/      # 端到端流程
 ├── docs/                 # 文档

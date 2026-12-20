@@ -17,19 +17,19 @@
 
 ## 特性
 
-- **多平台** — Cloudflare Workers、Node.js / Docker
+- **多平台** — Cloudflare Workers、Node.js / Docker（适配内网 IP:端口，无需域名）
 - **Web 管理界面** — 登录管理、节点增删、批量粘贴，支持亮色/暗色主题、中英文切换与移动端自适应
 - **安全管理** — 会话 Token、暴力破解限流（15 分钟内最多 10 次）、SSRF 防护
 - **Token 鉴权订阅** — 订阅地址可设置密钥访问，支持多 Token 分别绑定不同节点
 - **多节点输入** — 粘贴单条或批量 URI（换行/竖线分隔），自动识别 base64 编码的订阅内容
 - **节点二维码与复制** — 每个节点独立生成二维码和复制按钮
-- **上游订阅导入** — 合并外部订阅链接到导出配置
-- **配置导出** — sing-box 出站 JSON，以及 Kernel、Windows、Android (SFA) 完整 config.json（[使用说明](docs/usage_zh-CN.md#android-sfa)）
+- **上游订阅导入** — 每个聚合机场可作为独立分组导出，客户端刷新该组 URL 会同步最新上游节点
+- **配置导出** — Mihomo YAML 与 sing-box JSON（Windows / Android / Linux），以及 OpenWrt-momo；支持 4 种预设（IPv4/IPv4+6 × RealIP/FakeIP）
+- **分组导出** — Client 导出下拉可按 scoped 分组或单个聚合机场筛选节点（[使用说明](docs/usage_zh-CN.md#mihomo-yaml)）
 - **节点上传接口** — `POST /api/upload`，自动生成上传令牌
-- **Momo 导出** — OpenWrt-momo 完整配置，支持 4 种预设
-- **Android (SFA) 导出** — 完整配置，支持分应用代理（`includePackage` / `excludePackage`）与 `overrideAndroidVpn`
+- **Android 导出选项** — 支持分应用代理（`includePackage` / `excludePackage`）与 `overrideAndroidVpn`
 - **审计日志** — 管理操作彩色记录，包含 IP 地址
-- **截图隐身模式** — 一键隐藏敏感信息
+- **截图隐身模式** — 一键隐藏敏感信息、节点名/IP、Token 和链接
 - **版本更新检查** — 自动检测 GitHub 新版本
 - **零依赖** — 纯 ES Modules，无需 npm install
 - **预哈希密码** — PBKDF2-SHA256 加随机盐值存储，兼容旧的 SHA-256 十六进制字符串

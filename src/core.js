@@ -767,6 +767,11 @@ async function handleClearAuditLog(req, env) {
 // ── UI ──
 function serveUI() {
 	return new Response(HTML_PAGE, {
-		headers: { "Content-Type": "text/html; charset=utf-8" },
+		headers: {
+			"Content-Type": "text/html; charset=utf-8",
+			"X-Content-Type-Options": "nosniff",
+			"X-Frame-Options": "DENY",
+			"Referrer-Policy": "no-referrer",
+		},
 	});
 }

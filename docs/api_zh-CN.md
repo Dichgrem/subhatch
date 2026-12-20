@@ -31,9 +31,9 @@
 | PUT    | `/api/sub-tokens`        | 更新分 Token              |
 | DELETE | `/api/sub-tokens`        | 删除分 Token              |
 | GET    | `/api/audit-log`         | 列出审计日志（最多 500 条） |
-| DELETE | `/api/audit-log`         | 清空审计日志
+| DELETE | `/api/audit-log`         | 清空审计日志               |
 | GET    | `/api/upload-token`      | 查看当前上传 Token         |
-| PUT    | `/api/upload-token`      | 轮换上传 Token
+| PUT    | `/api/upload-token`      | 轮换上传 Token             |
 | GET    | `/api/upstream`          | 列出上游订阅来源                     |
 | POST   | `/api/upstream`          | 添加上游订阅来源                     |
 | DELETE | `/api/upstream`          | 删除上游来源（`?id=`）               |
@@ -123,7 +123,7 @@ DELETE /api/sub-tokens?token=<48位十六进制>
 
 - `POST /api/login`：每 IP 15 分钟内最多 10 次错误尝试
 - `GET /sub`：无效 Token 计入同一限制
-- `GET /api/export/momo`、`GET /api/export/kernel`、`GET /api/export/mihomo/*`：无效 `?token=` 同样共享计数器
+- `GET /api/export/momo`、`GET /api/export/kernel`、`GET /api/export/windows`、`GET /api/export/android`、`GET /api/export/mihomo/*`：无效 `?token=` 同样共享计数器
 - `POST /api/upload`：无效 `?token=` 共享计数器；有效上传清除计数
 - 超过限制返回 `429 Too many requests`
 - 登录或有效上传/导出访问清除计数器

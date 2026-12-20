@@ -382,8 +382,9 @@ hr{border:none;border-top:1px solid var(--border);margin:18px 0}
 .upstream-acts{display:flex;align-items:center;gap:4px;flex-shrink:0}
 
 /* ── hide sensitive ── */
-.hide-sensitive .node-name{position:relative;overflow:hidden;text-indent:100%;white-space:nowrap}
-.hide-sensitive .node-name::after{content:'•••••••';position:absolute;left:0;top:50%;transform:translateY(-50%);font-size:.72rem;color:var(--muted);letter-spacing:4px;text-indent:0}
+.hide-sensitive .node-name,.hide-sensitive .node-host{position:relative;overflow:hidden;text-indent:100%;white-space:nowrap}
+.hide-sensitive .node-name::after,.hide-sensitive .node-host::after{content:'•••••••';position:absolute;left:0;top:50%;transform:translateY(-50%);font-size:.72rem;color:var(--muted);letter-spacing:4px;text-indent:0}
+.hide-sensitive .node-host::after{font-size:.6rem;letter-spacing:3px}
 .hide-sensitive #sub-url-text,.hide-sensitive #client-url-text,.hide-sensitive #upload-ep-text,.hide-sensitive #upload-token-text{position:relative}
 .hide-sensitive #sub-url-text::before,.hide-sensitive #client-url-text::before,.hide-sensitive #upload-ep-text::before,.hide-sensitive #upload-token-text::before{content:var(--hidden-label,'Hidden for screenshot');position:absolute;inset:0;display:flex;align-items:center;color:var(--muted);font-style:italic;background:var(--s0);border-radius:6px}
 .hide-sensitive #upstream-list,.hide-sensitive #audit-list{position:relative}

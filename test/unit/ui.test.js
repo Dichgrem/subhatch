@@ -56,4 +56,11 @@ describe("UI shell", () => {
 		assert.ok(HTML_PAGE.includes("prefers-color-scheme"));
 		assert.ok(CSS.includes("prefers-reduced-motion"));
 	});
+
+	it("masks node name and node host in hide-sensitive mode", () => {
+		assert.ok(CSS.includes(".hide-sensitive .node-name"));
+		assert.ok(CSS.includes(".hide-sensitive .node-host"));
+		assert.ok(CSS.includes(".hide-sensitive .node-name::after"));
+		assert.ok(CSS.includes(".hide-sensitive .node-host::after"));
+	});
 });

@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [5.5.1] - 2026-12-20
+
+### Added
+- Mihomo (Clash.Meta) YAML config export: `GET /api/export/mihomo/{kernel,windows,android}` with the same 4 presets; converts VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC and AnyTLS nodes
+- `src/mihomo.js` generator with `redir-host` / `fake-ip` DNS, TUN IPv4/IPv6 capture, sniffer hardening, remote MRS rule providers and structural UDP leak guard
+- Client Config Export now includes a Mihomo / sing-box core selector; Mihomo platforms are Windows / Android / Linux
+
+### Changed
+- Config Export platform order is now Windows / Android / Linux / OpenWrt-momo with simplified labels and Mihomo listed before sing-box
+
+### Fixed
+- Hide-sensitive mode now also masks the node host/IP line in Node Storage
+
 ## [5.5.0] - 2026-12-19
 
 ### Added

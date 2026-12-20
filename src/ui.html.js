@@ -1,7 +1,7 @@
 import { CSS } from "./css.js";
 import { DEFAULT_LANG, LOCALES } from "./i18n.js";
 
-const VERSION = "5.5.1";
+const VERSION = "5.5.2";
 
 export const HTML_PAGE = /* html */ `<!DOCTYPE html>
 <html lang="en">

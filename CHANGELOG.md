@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [5.5.2] - 2026-12-20
+
+### Added
+- Client Config Export group dropdown now lists scoped groups and each aggregated upstream airport as a flat selectable group (`All` / group names / airport names)
+- `source=<hash>` query parameter on full-config export endpoints exports only that upstream source's nodes; primary token or admin session required, scoped tokens get `403`
+- Client refreshes of an airport group URL now force a real upstream sync for that source on every request (add `refresh=0` to use cache)
+- Intranet / no-domain deployment documentation and `UPLOAD_TOKEN` deployment docs
+
+### Changed
+- Config Export platform list simplified to Windows / Android / Linux / OpenWrt-momo
+- Node.js startup logs print localhost / LAN URLs and subscription auth state without printing tokens or `0.0.0.0`
+- Audit log IPs normalize IPv4-mapped addresses and support local reverse proxy forwarded headers
+- Documentation cleanup: removed stale duplicated/malformed API sections, updated README/usage/testing/dev-guide/structure docs with current features and test layout
+
+### Fixed
+- Startup logs no longer leak `SUB_TOKEN`
+- Audit logs no longer store full upstream subscription URLs (which may contain tokens) when a source has no name
+- `data.json` is written with `0600` permissions by the Node.js adapter
+- UI responses include basic security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`)
+- Removed stale CSS selectors
+
 ## [5.5.1] - 2026-12-20
 
 ### Added

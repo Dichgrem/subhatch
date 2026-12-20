@@ -126,6 +126,9 @@ ${CSS}
                 <option value="ipv4plus_realip">IPv4+6 + RealIP</option>
                 <option value="ipv4plus_fakeip">IPv4+6 + FakeIP</option>
               </select>
+              <select id="client-group" onchange="setClientUrl()" class="select" aria-label="Group">
+                <option value="" data-i18n="client.groupAll">All</option>
+              </select>
             </div>
             <div class="sub-url-wrap">
               <code id="client-url-text" style="font-size:11px">Loading…</code>
@@ -262,6 +265,8 @@ let storedNodes = [];   // nodes from KV (editable)
 let envNodes    = [];   // nodes from env vars (read-only)
 let subUrl      = '';
 let tokens      = {};
+let primarySubToken = '';
+let upstreamSources = [];
 let editingToken = null;
 let latestVersion = null;
 
@@ -489,7 +494,7 @@ async function doLogout() {
 
 // ── Load data ──
 async function loadAll() {
-  await Promise.all([loadNodes(), loadSubUrl(), loadTokens()]);
+  await Promise.all([loadNodes(), loadSubUrl(), loadTokens(), loadUpstream()]);
 }
 
 async function loadNodes() {
@@ -511,6 +516,7 @@ async function loadSubUrl() {
 async function loadTokens() {
   const { ok, data } = await api('GET', '/api/sub-tokens');
   if (!ok) return;
+  primarySubToken = data.primary || '';
   tokens = data.tokens || {};
   renderTokens();
 }
@@ -582,8 +588,37 @@ function escHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+// ── Client export groups ──
+function upstreamLabel(u) {
+  if (u.name) return u.name;
+  try { return new URL(u.url).hostname; } catch { return "Source " + String(u.hash || "").slice(0, 6); }
+}
+
+function renderClientGroups() {
+  const sel = document.getElementById("client-group");
+  if (!sel) return;
+  const prev = sel.value;
+  const scopedOpts = Object.entries(tokens).map(([token, config]) => {
+    const label = (config && config.name) || t('tokens.unnamed');
+    return \`<option value="\${escHtml(token)}">\${escHtml(label)}</option>\`;
+  });
+  const upstreamOpts = upstreamSources
+    .filter(u => u.hash)
+    .map(u => \`<option value="upstream:\${escHtml(u.hash)}">\${escHtml(upstreamLabel(u))}</option>\`);
+  const opts = [\`<option value="">\${escHtml(t('client.groupAll'))}</option>\`];
+  opts.push(...scopedOpts, ...upstreamOpts);
+  sel.innerHTML = opts.join("");
+  const exists = prev === ""
+    || (prev.startsWith("upstream:")
+      ? upstreamSources.some(u => "upstream:" + (u.hash || "") === prev)
+      : Boolean(tokens[prev]));
+  sel.value = exists ? prev : "";
+  if (subUrl) setClientUrl();
+}
+
 // ── Render tokens ──
 function renderTokens() {
+  renderClientGroups();
   const list = document.getElementById('token-list');
   const entries = Object.entries(tokens);
   const tokenBadge = document.getElementById('tab-badge-tokens');
@@ -847,6 +882,7 @@ async function rotateToken() {
   const { ok, data } = await api("PUT", "/api/sub-token");
   if (!ok) { toast("Failed to rotate token", "err"); return; }
   const base = new URL(subUrl).origin;
+  primarySubToken = data.token || '';
   subUrl = \`\${base}/sub?token=\${encodeURIComponent(data.token)}\`;
   document.getElementById("sub-url-text").textContent = subUrl;
   setClientUrl();
@@ -906,11 +942,34 @@ function onClientCoreChange() {
   setClientUrl();
 }
 
+function clientExportUrl(platform, preset) {
+  const path = clientExportPath(platform);
+  const groupEl = document.getElementById("client-group");
+  const group = groupEl ? groupEl.value : "";
+  if (!group) {
+    return subUrl.replace("/sub?", path + "?") + "&preset=" + preset;
+  }
+  const base = new URL(subUrl).origin;
+  if (group.startsWith("upstream:")) {
+    const hash = group.slice("upstream:".length);
+    let token = primarySubToken;
+    if (!token) {
+      try { token = new URL(subUrl).searchParams.get("token") || ""; } catch {}
+    }
+    const params = new URLSearchParams();
+    if (token) params.set("token", token);
+    params.set("source", hash);
+    params.set("preset", preset);
+    return \`\${base}\${path}?\${params.toString()}\`;
+  }
+  return \`\${base}\${path}?token=\${encodeURIComponent(group)}&preset=\${encodeURIComponent(preset)}\`;
+}
+
 async function copyClientUrl() {
   if (!subUrl) return;
   const platform = document.getElementById("client-platform").value;
   const preset = document.getElementById("client-preset").value;
-  const clientUrl = subUrl.replace("/sub?", clientExportPath(platform) + "?") + "&preset=" + preset;
+  const clientUrl = clientExportUrl(platform, preset);
   await copyAndToast(clientUrl, "toast.urlCopied");
 }
 
@@ -918,7 +977,7 @@ function setClientUrl() {
   if (!subUrl) { document.getElementById("client-url-text").textContent = "—"; return; }
   const platform = document.getElementById("client-platform").value;
   const preset = document.getElementById("client-preset").value;
-  document.getElementById("client-url-text").textContent = subUrl.replace("/sub?", clientExportPath(platform) + "?") + "&preset=" + preset;
+  document.getElementById("client-url-text").textContent = clientExportUrl(platform, preset);
   document.getElementById("client-hint").textContent = t("client.hint." + platform);
 }
 
@@ -1007,7 +1066,9 @@ function toggleHide() {
 async function loadUpstream() {
   const { ok, data } = await api('GET', '/api/upstream');
   if (!ok) return;
-  renderUpstream(data.urls || []);
+  upstreamSources = data.urls || [];
+  renderUpstream(upstreamSources);
+  renderClientGroups();
 }
 
 function renderUpstream(urls) {

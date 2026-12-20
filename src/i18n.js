@@ -55,6 +55,7 @@ export const LOCALES = {
 
 		"client.title": "Config Export",
 		"client.copyUrlTitle": "Copy URL",
+		"client.groupAll": "All",
 		"client.hint.kernel":
 			"Use this URL in your client — returns the complete configuration for the selected client.",
 		"client.hint.windows":
@@ -194,6 +195,7 @@ export const LOCALES = {
 
 		"client.title": "配置导出",
 		"client.copyUrlTitle": "复制链接",
+		"client.groupAll": "全部",
 		"client.hint.kernel": "在客户端中使用此链接 —— 返回对应客户端的完整配置。",
 		"client.hint.windows": "在客户端中使用此链接 —— 返回对应客户端的完整配置。",
 		"client.hint.android": "在客户端中使用此链接 —— 返回对应客户端的完整配置。",

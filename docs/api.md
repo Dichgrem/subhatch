@@ -508,7 +508,9 @@ Pull and refresh node cache for one or all upstream sources. Session auth.
 
 ### Refresh on export
 
-Upstream sources are synced on `/api/export/*` requests (momo, kernel, windows, android — freshness-first design), with a **60s minimum interval** between syncs of the same source to avoid duplicate concurrent fetches. Add `?refresh=0` to skip the sync entirely.
+Upstream sources are synced on `/api/export/*` requests (momo, kernel, windows, android, mihomo — freshness-first design), with a **60s minimum interval** between syncs of the same source to avoid duplicate concurrent fetches. Add `?refresh=0` to skip the sync entirely.
+
+Pass `source=<hash>` to any full-config export endpoint (`/api/export/kernel|windows|android|momo` or `/api/export/mihomo/{kernel,windows,android}`) to export **only that upstream source's nodes**. `source` requires the primary token (or an admin session); a scoped token returns `403`. When `source` is present, that source is refreshed on **every** request (bypassing the 60s interval) unless `refresh=0` is given. On sync failure the previous cached nodes are served with an `X-Upstream-Warning` header.
 
 If any source fails to sync, the response includes an `X-Upstream-Warning` header (e.g. `1/2 upstream sources failed to sync, serving cached nodes`) and previously cached nodes are served instead.
 

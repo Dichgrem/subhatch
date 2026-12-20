@@ -26,6 +26,8 @@ After login, the app uses a console-style layout: a header with quick actions an
 | Upload | Node push API URL and token |
 | Log | Operation audit trail |
 
+In the **Client** tab, use the group dropdown to export only the nodes assigned to a scoped group, or only the nodes of one aggregated upstream source (`All` exports every node). Selecting an airport source exports only that airport's nodes and refreshes that upstream source on every client fetch (unless `&refresh=0` is added).
+
 Tabs use hash routing (`#subscription`, `#client`, `#nodes`, `#tokens`, `#upstream`, `#upload`, `#log`), so refreshing or sharing a link opens the same panel. Arrow keys move between tabs when the tab bar has focus.
 
 On first visit the theme follows the system light/dark preference; the header toggle overrides it and is remembered.
@@ -274,6 +276,7 @@ Each source shows: name, URL, last sync time, node count / error message.
 - Failed syncs retain the previous cache
 - Sync results written to audit log (`upstream-sync`): success → INFO, failure → ERROR
 - Momo / Kernel exports **auto-sync upstream by default** (60s min interval per source; add `?refresh=0` to skip)
+- Selecting an airport source in the Client export group dropdown adds `&source=<hash>`; that source is refreshed on every client fetch (no 60s throttle), and the config contains only that source's nodes
 
 ---
 

@@ -52,6 +52,7 @@ import {
 } from "./tokens.js";
 import { HTML_PAGE } from "./ui.html.js";
 import {
+	getUpstreamNodes,
 	getUpstreamUrls,
 	handleAddUpstream,
 	handleDeleteUpstream,
@@ -305,65 +306,32 @@ async function handleExportSingBox(req, env) {
 }
 
 /** Resolve auth for export endpoints — session or sub-token.
- *  Returns { selected, queryToken } on success, or a Response on failure.
- *  ?refresh=1 triggers upstream sync before returning (min 60s interval). */
+ *  Returns { selected, queryToken, upstreamWarning } on success, or { _err }.
+ *  ?refresh=0 skips upstream sync.
+ *  ?source=<hash> selects a single upstream source (primary/session only) and
+ *  forces a refresh of that source unless refresh=0. */
 async function resolveExportAuth(req, env, logAction) {
 	const url = new URL(req.url);
 	const queryToken = url.searchParams.get("token") || "";
-
-	const envNodes = parseEnvNodes(env.VLESS_NODES);
-	const stored = await getNodes(env.store);
-	const upstreamNodes = await loadAllUpstreamNodes(env.store);
-	const all = [...envNodes, ...stored].filter(Boolean);
-	const allWithUpstream = [...all, ...upstreamNodes];
-
+	const sourceHash = url.searchParams.get("source") || "";
 	const shouldRefresh = url.searchParams.get("refresh") !== "0";
-	const urls = await getUpstreamUrls(env.store);
-	let upstreamWarning = "";
-	if (shouldRefresh && urls.length > 0) {
-		// 最小同步间隔：60s 内已同步过的上游跳过，防并发请求重复打上游（不牺牲新鲜度）
-		const MIN_SYNC_INTERVAL = 60 * 1000;
-		const due = urls.filter(
-			(u) => Date.now() - (u.lastSync || 0) > MIN_SYNC_INTERVAL,
-		);
-		if (due.length > 0) {
-			// 并行同步；syncOneUpstream 内部捕获异常，单个失败不影响其他上游
-			await Promise.allSettled(due.map((u) => syncOneUpstream(u, env.store)));
-			await saveUpstreamUrls(env.store, urls);
-			const fresh = await loadAllUpstreamNodes(env.store);
-			allWithUpstream.length = 0;
-			allWithUpstream.push(...all, ...fresh);
-			const total = fresh.length;
-			const failed = due.filter((u) => u.lastError).length;
-			const detail =
-				failed > 0
-					? `${total} nodes, ${failed}/${due.length} sources failed`
-					: `${total} nodes`;
-			await appendAudit(
-				env.store,
-				"upstream-sync",
-				clientIP(req),
-				detail,
-				failed > 0 ? "ERROR" : "INFO",
-			);
-			if (failed > 0)
-				upstreamWarning = `${failed}/${due.length} upstream sources failed to sync, serving cached nodes`;
-		}
-	}
 
-	let selected;
-
+	// ── Auth first (never trigger upstream sync for unauthenticated requests) ──
 	const sessionToken = getSessionToken(req);
-	if (await validateSession(env.store, sessionToken)) {
-		selected = allWithUpstream;
+	const sessionOk = await validateSession(env.store, sessionToken);
+	let authType = "";
+	let scopedNodes = null;
+
+	if (sessionOk) {
+		authType = "primary";
 	} else if (queryToken) {
 		const primary = await getSubToken(env.store, env.SUB_TOKEN);
 		const scoped = await getTokens(env.store);
-
 		if (primary && queryToken === primary) {
-			selected = allWithUpstream;
+			authType = "primary";
 		} else if (scoped[queryToken]) {
-			selected = all.filter((n) => scoped[queryToken].nodes.includes(n));
+			authType = "scoped";
+			scopedNodes = scoped[queryToken].nodes || [];
 		} else {
 			const ip = clientIP(req);
 			const brute = await checkBrute(env.store, ip);
@@ -377,8 +345,95 @@ async function resolveExportAuth(req, env, logAction) {
 	} else {
 		return { _err: jsonResp({ error: "Unauthorized" }, 401) };
 	}
-
 	if (queryToken) await clearBrute(env.store, clientIP(req));
+
+	const envNodes = parseEnvNodes(env.VLESS_NODES);
+	const stored = await getNodes(env.store);
+	const all = [...envNodes, ...stored].filter(Boolean);
+	const urls = await getUpstreamUrls(env.store);
+
+	let sourceEntry = null;
+	if (sourceHash) {
+		if (authType !== "primary") {
+			return {
+				_err: jsonResp(
+					{ error: "Upstream sources require primary token" },
+					403,
+				),
+			};
+		}
+		sourceEntry = urls.find((u) => u.hash === sourceHash) || null;
+		if (!sourceEntry) {
+			return {
+				_err: jsonResp({ error: "Unknown upstream source" }, 404),
+			};
+		}
+	}
+
+	let upstreamWarning = "";
+	let selected;
+
+	if (sourceEntry) {
+		// Source export: refresh this source on every client fetch (unless refresh=0).
+		if (shouldRefresh) {
+			const r = await syncOneUpstream(sourceEntry, env.store);
+			await saveUpstreamUrls(env.store, urls);
+			const label = sourceEntry.name || sourceEntry.hash;
+			if (!r.ok) {
+				upstreamWarning = `${label} upstream source failed to sync, serving cached nodes`;
+				await appendAudit(
+					env.store,
+					"upstream-sync",
+					clientIP(req),
+					`${label}: ${sourceEntry.lastError || r.error}`,
+					"ERROR",
+				);
+			} else {
+				await appendAudit(
+					env.store,
+					"upstream-sync",
+					clientIP(req),
+					`${label}: ${r.count} nodes`,
+					"INFO",
+				);
+			}
+		}
+		selected = await getUpstreamNodes(env.store, sourceEntry.hash);
+	} else if (authType === "primary") {
+		let allWithUpstream = all;
+		if (shouldRefresh && urls.length > 0) {
+			// 最小同步间隔：60s 内已同步过的上游跳过，防并发请求重复打上游
+			const MIN_SYNC_INTERVAL = 60 * 1000;
+			const due = urls.filter(
+				(u) => Date.now() - (u.lastSync || 0) > MIN_SYNC_INTERVAL,
+			);
+			if (due.length > 0) {
+				// 并行同步；syncOneUpstream 内部捕获异常，单个失败不影响其他上游
+				await Promise.allSettled(due.map((u) => syncOneUpstream(u, env.store)));
+				await saveUpstreamUrls(env.store, urls);
+				const failed = due.filter((u) => u.lastError).length;
+				const detail =
+					failed > 0
+						? `${failed}/${due.length} sources failed`
+						: `${due.length} sources`;
+				await appendAudit(
+					env.store,
+					"upstream-sync",
+					clientIP(req),
+					detail,
+					failed > 0 ? "ERROR" : "INFO",
+				);
+				if (failed > 0)
+					upstreamWarning = `${failed}/${due.length} upstream sources failed to sync, serving cached nodes`;
+			}
+		}
+		const upstreamNodes = await loadAllUpstreamNodes(env.store);
+		allWithUpstream = [...all, ...upstreamNodes];
+		selected = allWithUpstream;
+	} else {
+		selected = all.filter((n) => scopedNodes.includes(n));
+	}
+
 	return { selected, queryToken, upstreamWarning };
 }
 

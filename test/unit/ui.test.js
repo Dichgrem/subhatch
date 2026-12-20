@@ -76,4 +76,14 @@ describe("UI shell", () => {
 		assert.ok(HTML_PAGE.indexOf('value="android"') < HTML_PAGE.indexOf('value="kernel"'));
 		assert.ok(HTML_PAGE.indexOf('value="kernel"') < HTML_PAGE.indexOf('value="momo"'));
 	});
+
+	it("supports group selection in config export", () => {
+		assert.ok(HTML_PAGE.includes('id="client-group"'));
+		assert.ok(HTML_PAGE.includes("client.groupAll"));
+		assert.ok(HTML_PAGE.includes("renderClientGroups"));
+		assert.ok(HTML_PAGE.includes("clientExportUrl"));
+		assert.ok(HTML_PAGE.includes("upstreamSources"));
+		assert.ok(!HTML_PAGE.includes("optgroup label"));
+		assert.ok(HTML_PAGE.includes("source"));
+	});
 });

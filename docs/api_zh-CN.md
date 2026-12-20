@@ -487,7 +487,9 @@ https://your-domain.com/api/export/mihomo/windows?token=<your_sub_token>&preset=
 
 ### 导出时刷新
 
-`/api/export/*` 请求时默认同步上游来源（momo、kernel、windows、android，新鲜度优先设计），同一来源**60 秒最小同步间隔**（防止并发请求重复拉取）。加 `?refresh=0` 可完全跳过同步。
+`/api/export/*` 请求时默认同步上游来源（momo、kernel、windows、android、mihomo，新鲜度优先设计），同一来源**60 秒最小同步间隔**（防止并发请求重复拉取）。加 `?refresh=0` 可完全跳过同步。
+
+完整配置导出端点（`/api/export/kernel|windows|android|momo` 及 `/api/export/mihomo/{kernel,windows,android}`）支持 `source=<hash>` 参数，只导出指定上游来源的节点。`source` 仅允许主 Token（或管理员会话）使用，scoped token 会返回 `403`。带 `source` 时每次请求都会刷新该来源（不受 60 秒间隔限制），除非显式传入 `refresh=0`；同步失败时返回上次缓存节点并带 `X-Upstream-Warning` 头。
 
 若有来源同步失败，响应会带 `X-Upstream-Warning` 响应头（如 `1/2 upstream sources failed to sync, serving cached nodes`），并降级返回缓存的节点。
 

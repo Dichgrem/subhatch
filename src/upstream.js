@@ -25,7 +25,7 @@ export async function saveUpstreamUrls(store, entries) {
 	await store.set(KV_UPSTREAM_KEY, JSON.stringify(entries));
 }
 
-async function getUpstreamNodes(store, hash) {
+export async function getUpstreamNodes(store, hash) {
 	const raw = await store.get(KV_UPSTREAM_PFX + hash);
 	return raw ? JSON.parse(raw) : [];
 }

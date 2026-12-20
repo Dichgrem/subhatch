@@ -3,6 +3,7 @@
  */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import { startServer, cleanup, api } from "../lib/helpers.js";
 
 let baseUrl, token;
@@ -243,5 +244,84 @@ describe("GET /api/export/mihomo", () => {
 		assert.match(data, /^    - com\.android\.chrome$/m);
 		assert.match(data, /^  exclude-package:/m);
 		assert.match(data, /^    - com\.android\.vending$/m);
+	});
+
+	it("scoped token exports only its assigned nodes", async () => {
+		const created = await api("/api/sub-tokens", {
+			method: "POST",
+			token,
+			body: {
+				name: "Group1",
+				nodes: ["vless://test@1.2.3.4:443?encryption=none#ExportNode"],
+			},
+			baseUrl,
+		});
+		assert.equal(created.status, 200);
+		const { status, data } = await api(
+			`/api/export/mihomo/windows?token=${created.data.token}`,
+			{ baseUrl },
+		);
+		assert.equal(status, 200);
+		assert.match(data, /^  - name: ExportNode$/m);
+	});
+});
+
+describe("Upstream source export", () => {
+	it("selects one airport group and refreshes it on client fetch", async () => {
+		let nodes = ["vless://11111111-1111-1111-1111-111111111111@10.0.0.1:443?encryption=none#AirportA"];
+		const srv = http.createServer((req, res) => {
+			res.writeHead(200, { "Content-Type": "text/plain" });
+			res.end(nodes.join("\n"));
+		});
+		await new Promise((r) => srv.listen(0, r));
+		const port = srv.address().port;
+		try {
+			const added = await api("/api/upstream", {
+				method: "POST",
+				token,
+				body: { name: "AirportA", url: `http://localhost:${port}/sub` },
+				baseUrl,
+			});
+			assert.equal(added.status, 200);
+			assert.equal(added.data.entry.nodeCount, 1);
+			const hash = added.data.entry.hash;
+
+			const first = await api(
+				`/api/export/mihomo/windows?token=test&source=${hash}&refresh=0`,
+				{ baseUrl },
+			);
+			assert.equal(first.status, 200);
+			assert.match(first.data, /^  - name: AirportA$/m);
+			assert.doesNotMatch(first.data, /name: ExportNode/);
+
+			nodes = ["vless://22222222-2222-2222-2222-222222222222@10.0.0.2:443?encryption=none#AirportB"];
+			const refreshed = await api(
+				`/api/export/mihomo/windows?token=test&source=${hash}`,
+				{ baseUrl },
+			);
+			assert.equal(refreshed.status, 200);
+			assert.match(refreshed.data, /^  - name: AirportB$/m);
+			assert.doesNotMatch(refreshed.data, /AirportA/);
+
+			const scoped = await api("/api/sub-tokens", {
+				method: "POST",
+				token,
+				body: { name: "Group1", nodes: ["vless://test@1.2.3.4:443?encryption=none#ExportNode"] },
+				baseUrl,
+			});
+			const forbidden = await api(
+				`/api/export/mihomo/windows?token=${scoped.data.token}&source=${hash}`,
+				{ baseUrl },
+			);
+			assert.equal(forbidden.status, 403);
+
+			const unknown = await api(
+				"/api/export/mihomo/windows?token=test&source=doesnotexist",
+				{ baseUrl },
+			);
+			assert.equal(unknown.status, 404);
+		} finally {
+			await new Promise((r) => srv.close(r));
+		}
 	});
 });

@@ -110,10 +110,14 @@ ${CSS}
           <div class="card">
             <div class="card-label" data-i18n="client.title">Config Export</div>
             <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
+              <select id="client-core" onchange="onClientCoreChange()" class="select" aria-label="Core">
+                <option value="mihomo">Mihomo</option>
+                <option value="singbox">sing-box</option>
+              </select>
               <select id="client-platform" onchange="setClientUrl()" class="select">
-                <option value="kernel">Kernel (HPC/Linux)</option>
                 <option value="windows">Windows</option>
-                <option value="android">Android (SFA)</option>
+                <option value="android">Android</option>
+                <option value="kernel">Linux</option>
                 <option value="momo">OpenWrt-momo</option>
               </select>
               <select id="client-preset" onchange="setClientUrl()" class="select">
@@ -867,11 +871,46 @@ async function exportSingBox() {
 }
 
 // ── Client URL ──
+const CLIENT_PLATFORMS = {
+  mihomo: [
+    ["windows", "Windows"],
+    ["android", "Android"],
+    ["kernel", "Linux"],
+  ],
+  singbox: [
+    ["windows", "Windows"],
+    ["android", "Android"],
+    ["kernel", "Linux"],
+    ["momo", "OpenWrt-momo"],
+  ],
+};
+
+function clientCore() {
+  const el = document.getElementById("client-core");
+  return el ? el.value : "mihomo";
+}
+
+function clientExportPath(platform) {
+  return clientCore() === "mihomo"
+    ? "/api/export/mihomo/" + platform
+    : "/api/export/" + platform;
+}
+
+function onClientCoreChange() {
+  const core = clientCore();
+  const sel = document.getElementById("client-platform");
+  const current = sel.value;
+  const platforms = CLIENT_PLATFORMS[core] || CLIENT_PLATFORMS.singbox;
+  sel.innerHTML = platforms.map(([v, label]) => \`<option value="\${v}">\${label}</option>\`).join("");
+  sel.value = platforms.some(([v]) => v === current) ? current : platforms[0][0];
+  setClientUrl();
+}
+
 async function copyClientUrl() {
   if (!subUrl) return;
   const platform = document.getElementById("client-platform").value;
   const preset = document.getElementById("client-preset").value;
-  const clientUrl = subUrl.replace("/sub?", "/api/export/" + platform + "?") + "&preset=" + preset;
+  const clientUrl = subUrl.replace("/sub?", clientExportPath(platform) + "?") + "&preset=" + preset;
   await copyAndToast(clientUrl, "toast.urlCopied");
 }
 
@@ -879,7 +918,7 @@ function setClientUrl() {
   if (!subUrl) { document.getElementById("client-url-text").textContent = "—"; return; }
   const platform = document.getElementById("client-platform").value;
   const preset = document.getElementById("client-preset").value;
-  document.getElementById("client-url-text").textContent = subUrl.replace("/sub?", "/api/export/" + platform + "?") + "&preset=" + preset;
+  document.getElementById("client-url-text").textContent = subUrl.replace("/sub?", clientExportPath(platform) + "?") + "&preset=" + preset;
   document.getElementById("client-hint").textContent = t("client.hint." + platform);
 }
 

@@ -19,7 +19,7 @@
 | 顶栏 | 品牌 + 版本，以及图标操作：语言（CN/EN）、主题、隐藏、退出、GitHub |
 | 标签栏 | 订阅 · 客户端 · 节点 · Token · 上游 · 上传 · 日志 —— 当前项高亮显示 |
 | 订阅 | 订阅链接、轮换 / 复制 / 二维码 |
-| 客户端 | Kernel / Windows / Android (SFA) / Momo 完整 config.json 导出 |
+| 客户端 | Mihomo YAML / sing-box JSON 完整配置导出（Windows / Android / Linux / OpenWrt-momo；Mihomo：Windows / Android / Linux） |
 | 节点 | 节点增删改查 + 导出 JSON（导航栏带数量徽标） |
 | Token | 主 Token + 分 Token 管理（导航栏带数量徽标） |
 | 上游 | 外部订阅来源管理 |
@@ -180,6 +180,26 @@ https://你的域名/api/export/android?token=<sub_token>&preset=ipv4only_realip
 - `experimental`：cache_file（`cache.db`）+ clash_api（Yacd-meta 面板，端口 9090）
 
 ---
+
+
+## Mihomo (YAML)
+
+打开 **Client** 标签，先在核心下拉中选择 **Mihomo**，再选择 Windows、Android (CMFA/FlClash) 或 Kernel (HPC/Linux)。Mihomo 导出为 YAML 配置，可直接用于 Mihomo 客户端或内核。
+
+预设与其他平台一致，共 4 种（`IPv4 + RealIP` / `IPv4 + FakeIP` / `IPv4+6 + RealIP` / `IPv4+6 + FakeIP`）。
+
+URL 格式：
+
+```
+https://your-domain.com/api/export/mihomo/windows?token=<sub_token>&preset=ipv4only_realip
+```
+
+生成的配置包含：
+
+- DNS（`redir-host` / `fake-ip`）、TUN（IPv4 + IPv6 接管）、`force-dns-mapping` / `parse-pure-ip` 嗅探
+- 远程 MRS 规则集（`geosite-cn`、`geoip-cn`，realip 额外包含 `geosite-geolocation-!cn`）
+- 域名直连规则之前的结构性 UDP 防泄露兜底（非国内 IP 的 UDP 统一走策略组）
+- `PROXY` selector 组，包含所有节点与 `DIRECT`（Mihomo 内置保留 `GLOBAL`）
 
 ## Node Upload
 

@@ -19,7 +19,7 @@ After login, the app uses a console-style layout: a header with quick actions an
 | Header | Brand + version, and icon actions: language (CN/EN), theme, Hide, Logout, GitHub |
 | Navigation bar | Subscription · Client · Nodes · Tokens · Upstream · Upload · Log — the current tab is highlighted |
 | Subscription | Subscription link, rotate / copy / QR actions |
-| Client | Full config.json export — Kernel / Windows / Android (SFA) / Momo |
+| Client | Full config export — Mihomo YAML / sing-box JSON (Windows / Android / Linux / OpenWrt-momo; Mihomo: Windows / Android / Linux) |
 | Nodes | Node CRUD + Export JSON (count badge on the rail) |
 | Tokens | Primary + scoped token management (count badge on the rail) |
 | Upstream | External subscription import |
@@ -180,6 +180,26 @@ Per-app proxy can also be overridden from SFA's own "Overrides" settings.
 - `experimental`: cache_file (`cache.db`) + clash_api (Yacd-meta dashboard, port 9090)
 
 ---
+
+
+## Mihomo (YAML)
+
+Open the **Client** tab, choose **Mihomo** in the core dropdown, then pick Windows, Android (CMFA/FlClash), or Kernel (HPC/Linux). Mihomo configs are returned as YAML ready for Mihomo-based clients and kernel.
+
+Presets are the same 4 options (`IPv4 + RealIP`, `IPv4 + FakeIP`, `IPv4+6 + RealIP`, `IPv4+6 + FakeIP`).
+
+URL format:
+
+```
+https://your-domain.com/api/export/mihomo/windows?token=<sub_token>&preset=ipv4only_realip
+```
+
+Generated config includes:
+
+- DNS (`redir-host` / `fake-ip`), TUN with IPv4/IPv6 capture, `force-dns-mapping` / `parse-pure-ip` sniffer
+- Remote MRS rule providers (`geosite-cn`, `geoip-cn`, `geosite-geolocation-!cn` for realip)
+- Structural UDP leak guard before domain direct rules (all non-CN-IP UDP goes through the proxy group)
+- `PROXY` selector group with all nodes + `DIRECT` (Mihomo reserves `GLOBAL`)
 
 ## Node Upload
 

@@ -9,7 +9,7 @@
 
 ## 管理接口（需会话）
 
-大多数 `/api/*` 接口需要会话 Token。例外：`/api/login`（创建会话）、`/api/export/momo`、`/api/export/kernel`、`/api/export/windows`、`/api/export/android`（也支持 `?token=` 查询参数认证）。
+大多数 `/api/*` 接口需要会话 Token。例外：`/api/login`（创建会话）、`/api/export/momo`、`/api/export/kernel`、`/api/export/windows`、`/api/export/android`、`/api/export/mihomo/{kernel,windows,android}`（也支持 `?token=` 查询参数认证）。
 
 | 方法   | 路径                 | 说明                     |
 |--------|----------------------|--------------------------|
@@ -22,6 +22,7 @@
 | GET    | `/api/export/kernel`   | 导出 HPC/桌面 sing-box 完整 config.json |
 | GET    | `/api/export/windows`  | 导出 Windows 桌面 sing-box 完整 config.json |
 | GET    | `/api/export/android`  | 导出 Android (SFA) 完整 config.json |
+| GET    | `/api/export/mihomo/{kernel,windows,android}` | 导出 Mihomo 完整 YAML 配置 |
 | GET    | `/api/sub-url`       | 返回主订阅地址            |
 | PUT    | `/api/sub-token`     | 轮换主订阅 Token          |
 | GET    | `/api/sub-tokens`    | 列出所有 Token（主+分）   |
@@ -122,7 +123,7 @@ DELETE /api/sub-tokens?token=<48位十六进制>
 
 - `POST /api/login`：每 IP 15 分钟内最多 10 次错误尝试
 - `GET /sub`：无效 Token 计入同一限制
-- `GET /api/export/momo`、`GET /api/export/kernel`：无效 `?token=` 同样共享计数器
+- `GET /api/export/momo`、`GET /api/export/kernel`、`GET /api/export/mihomo/*`：无效 `?token=` 同样共享计数器
 - `POST /api/upload`：无效 `?token=` 共享计数器；有效上传清除计数
 - 超过限制返回 `429 Too many requests`
 - 登录或有效上传/导出访问清除计数器
@@ -330,6 +331,52 @@ https://你的域名/api/export/android?token=<你的订阅token>
 
 ---
 
+
+## GET /api/export/mihomo/{kernel,windows,android}
+
+返回对应平台完整的 Mihomo (Clash.Meta) YAML 配置。可直接作为订阅 URL 使用，也可下载后导入 Clash Verge Rev / Mihomo Party / ClashMetaForAndroid / FlClash / mihomo 内核。
+
+**认证：** 与 `/api/export/momo` 相同（会话 Token 或子 Token `?token=`）。
+
+**订阅 URL 示例：**
+```
+https://your-domain.com/api/export/mihomo/windows?token=<your_sub_token>&preset=ipv4only_realip
+```
+
+### 查询参数
+
+| 参数 | 默认值 | 说明 |
+|------|--------|------|
+| `preset` | `ipv4only_realip` | 预设（与其他导出一致共 4 种） |
+| `selectorTag` | `PROXY` | 策略组名称（`GLOBAL` 等内置名会回退为 `PROXY`） |
+| `mixedPort` | `7890` | mixed HTTP/SOCKS 监听端口 |
+| `dnsPort` | `1053` | DNS 监听端口 |
+| `clashPort` | `9191`（kernel）/ `9090`（windows、android） | Controller 端口 |
+| `clashSecret` | `""` | Controller `secret` |
+| `tunName` | `stun` | TUN 网卡名（windows / kernel；Android 不使用） |
+| `fakeip` | 随 preset | 覆盖开关：`true`/`1` 强制 FakeIP，`false`/`0` 强制 real DNS |
+| `includePackage` | — | Android 专用：逗号分隔的代理包名 |
+| `excludePackage` | — | Android 专用：逗号分隔的排除包名 |
+
+### 预设
+
+与其他导出一致：`ipv4only_realip`、`ipv4only_fakeip`、`ipv4plus_realip`、`ipv4plus_fakeip`。
+
+### 响应
+
+原始 YAML 文本（`Content-Type: text/yaml; charset=utf-8`），包含：
+
+- `mixed-port`、`bind-address: 127.0.0.1`、`allow-lan: false`、`mode: rule`、`ipv6: true`（即使 `ipv4only` 也由 TUN 接管 IPv6，防止 WebRTC IPv6 绕过）
+- `external-controller`、`secret`、`external-ui`（Yacd-meta 面板）
+- `profile`：`store-selected`（FakeIP 预设额外开启 `store-fake-ip`）
+- `sniffer`：HTTP/TLS/QUIC，开启 `force-dns-mapping` 与 `parse-pure-ip`
+- `dns`：`redir-host` / `fake-ip`，国内域名走 AliDNS，默认 DNS 走策略组（`#PROXY`），规则集经 DIRECT 下载
+- `tun`：`auto-route`、`auto-detect-interface`、`strict-route`、`dns-hijack`、`inet6-address`；windows/kernel 使用 `device: stun`，Android 支持 `include-package` / `exclude-package`
+- `proxies`：节点 URI 转换（VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / TUIC / AnyTLS；Naive 会跳过并记入错误）
+- `proxy-groups`：`PROXY` selector，包含所有节点与 `DIRECT`
+- `rules`：私网 IPv4/IPv6 直连 → 结构性 UDP 兜底 `AND,((NETWORK,UDP),(NOT,((RULE-SET,geoip-cn)))),PROXY` → CN 分流规则 → `MATCH,PROXY`
+- `rule-providers`：`MetaCubeX/meta-rules-dat` 的 MRS（`geosite-cn`、`geoip-cn`，realip 额外包含 `geosite-geolocation-!cn`）
+
 ## 审计日志
 
 ### GET /api/audit-log
@@ -371,6 +418,9 @@ https://你的域名/api/export/android?token=<你的订阅token>
 | `export-kernel` | INFO | `N nodes` | 导出 Kernel 配置 |
 | `export-windows` | INFO | `N nodes` | 导出 Windows 配置 |
 | `export-android` | INFO | `N nodes` | 导出 Android (SFA) 配置 |
+| `export-mihomo-kernel` | INFO | `N nodes` | 导出 Mihomo kernel YAML |
+| `export-mihomo-windows` | INFO | `N nodes` | 导出 Mihomo Windows YAML |
+| `export-mihomo-android` | INFO | `N nodes` | 导出 Mihomo Android YAML |
 | `export-json` | INFO | `N outbounds` | 导出 sing-box JSON |
 | `upload` | INFO | added/dupes | 通过 API 上传节点 |
 | `upstream-add` | INFO | 名称/URL | 添加上游来源 |

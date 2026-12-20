@@ -7,6 +7,7 @@
 import { buildAndroidConfig } from "./android.js";
 import { exportSingBox } from "./export.js";
 import { buildKernelConfig } from "./kernel.js";
+import { buildMihomoConfig } from "./mihomo.js";
 import { buildMomoConfig } from "./momo.js";
 import {
 	appendAudit,
@@ -576,6 +577,51 @@ async function handleExportAndroid(req, env) {
 	});
 }
 
+/** GET /api/export/mihomo/{kernel,windows,android} — export complete YAML for Mihomo */
+async function handleExportMihomo(req, env, platform) {
+	const {
+		selected,
+		queryToken,
+		upstreamWarning = "",
+		_err,
+	} = await resolveExportAuth(req, env, `export-mihomo-${platform}`);
+	if (_err) return _err;
+
+	const url = new URL(req.url);
+	const options = {};
+	for (const key of [
+		"preset",
+		"selectorTag",
+		"mixedPort",
+		"dnsPort",
+		"clashPort",
+		"clashSecret",
+		"tunName",
+		"fakeip",
+		"includePackage",
+		"excludePackage",
+	]) {
+		const val = url.searchParams.get(key);
+		if (val != null) options[key] = val;
+	}
+
+	options.preset = normalizePreset(options.preset);
+	options.platform = platform;
+
+	const result = buildMihomoConfig(selected, options);
+	const { _meta, yaml } = result;
+	if (queryToken)
+		await appendAudit(
+			env.store,
+			`export-mihomo-${platform}`,
+			clientIP(req),
+			`${_meta.nodeCount} nodes`,
+		);
+	const headers = { "Content-Type": "text/yaml; charset=utf-8" };
+	if (upstreamWarning) headers["X-Upstream-Warning"] = upstreamWarning;
+	return new Response(yaml, { status: 200, headers });
+}
+
 // ── Main router ──
 export async function handleRequest(req, env) {
 	const url = new URL(req.url);
@@ -600,6 +646,12 @@ export async function handleRequest(req, env) {
 		return handleExportWindows(req, env);
 	if (path === "/api/export/android" && method === "GET")
 		return handleExportAndroid(req, env);
+	if (path === "/api/export/mihomo/kernel" && method === "GET")
+		return handleExportMihomo(req, env, "kernel");
+	if (path === "/api/export/mihomo/windows" && method === "GET")
+		return handleExportMihomo(req, env, "windows");
+	if (path === "/api/export/mihomo/android" && method === "GET")
+		return handleExportMihomo(req, env, "android");
 	if (path === "/api/sub-url" && method === "GET")
 		return handleSubUrl(req, env);
 	if (path === "/api/sub-token" && method === "PUT")

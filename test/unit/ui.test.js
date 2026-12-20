@@ -63,4 +63,17 @@ describe("UI shell", () => {
 		assert.ok(CSS.includes(".hide-sensitive .node-name::after"));
 		assert.ok(CSS.includes(".hide-sensitive .node-host::after"));
 	});
+
+	it("supports sing-box / Mihomo core selector in config export", () => {
+		assert.ok(HTML_PAGE.includes('id="client-core"'));
+		assert.ok(HTML_PAGE.includes('value="singbox"'));
+		assert.ok(HTML_PAGE.includes('value="mihomo"'));
+		assert.ok(HTML_PAGE.includes("CLIENT_PLATFORMS"));
+		assert.ok(HTML_PAGE.includes("onClientCoreChange"));
+		assert.ok(HTML_PAGE.includes("/api/export/mihomo/"));
+		assert.ok(HTML_PAGE.indexOf('value="mihomo"') < HTML_PAGE.indexOf('value="singbox"'));
+		assert.ok(HTML_PAGE.indexOf('value="windows"') < HTML_PAGE.indexOf('value="android"'));
+		assert.ok(HTML_PAGE.indexOf('value="android"') < HTML_PAGE.indexOf('value="kernel"'));
+		assert.ok(HTML_PAGE.indexOf('value="kernel"') < HTML_PAGE.indexOf('value="momo"'));
+	});
 });

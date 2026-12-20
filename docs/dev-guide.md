@@ -39,6 +39,7 @@ Source modules in `src/`:
 - **`windows.js`** — Windows desktop sing-box config.json generator
 - **`android.js`** — Android (SFA) sing-box config.json generator
 - **`momo.js`** — OpenWrt-momo config.json generator
+- **`mihomo.js`** — Mihomo (Clash.Meta) YAML config generator
 - **`i18n.js`** — Web UI localization dictionaries (en / zh)
 - **`ui.html.js`** — Web UI HTML template + inline JavaScript
 - **`css.js`** — Web UI stylesheet

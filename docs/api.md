@@ -9,7 +9,7 @@
 
 ## Admin endpoints (session required)
 
-Most `/api/*` endpoints require a valid session token. Exceptions: `/api/login` (creates session) and `/api/export/momo`, `/api/export/kernel`, `/api/export/windows`, `/api/export/android` (also accept sub-token via `?token=`).
+Most `/api/*` endpoints require a valid session token. Exceptions: `/api/login` (creates session) and `/api/export/momo`, `/api/export/kernel`, `/api/export/windows`, `/api/export/android`, `/api/export/mihomo/{kernel,windows,android}` (also accept sub-token via `?token=`).
 
 | Method | Path                | Description                          |
 |--------|---------------------|--------------------------------------|
@@ -22,6 +22,7 @@ Most `/api/*` endpoints require a valid session token. Exceptions: `/api/login` 
 | GET    | `/api/export/kernel`   | Export full config.json for HPC/desktop sing-box |
 | GET    | `/api/export/windows`  | Export full config.json for Windows desktop sing-box |
 | GET    | `/api/export/android`  | Export full config.json for Android (SFA) |
+| GET    | `/api/export/mihomo/{kernel,windows,android}` | Export full YAML config for Mihomo |
 | GET    | `/api/sub-url`      | Returns the primary subscription URL |
 | PUT    | `/api/sub-token`    | Rotate the primary subscription token|
 | GET    | `/api/sub-tokens`   | List all tokens (primary + scoped)   |
@@ -130,7 +131,7 @@ DELETE /api/sub-tokens?token=<48-char-hex>
 
 - `POST /api/login`: 10 wrong attempts / 15 min per IP
 - `GET /sub`: invalid tokens count toward the same 10-attempt / 15 min per IP limit
-- `GET /api/export/momo`, `GET /api/export/kernel`: invalid `?token=` also shares the same counter
+- `GET /api/export/momo`, `GET /api/export/kernel`, `GET /api/export/mihomo/*`: invalid `?token=` also shares the same counter
 - `POST /api/upload`: invalid `?token=` shares the same counter; valid upload clears it
 - After 10 failures, returns `429 Too many requests`
 - Only login or valid upload/export access clears the counter
@@ -351,6 +352,52 @@ Same shape as `/api/export/kernel`. The response includes:
 
 ---
 
+
+## GET /api/export/mihomo/{kernel,windows,android}
+
+Returns a complete Mihomo (Clash.Meta) YAML configuration for the selected platform. Ready to use as a subscription URL or imported as a local profile in Clash Verge Rev / Mihomo Party / ClashMetaForAndroid / FlClash / mihomo kernel.
+
+**Auth:** Same two modes as `/api/export/momo` (session token or sub-token).
+
+**Subscription URL:**
+```
+https://your-domain.com/api/export/mihomo/windows?token=<your_sub_token>&preset=ipv4only_realip
+```
+
+### Query parameters
+
+| Param          | Default                       | Description                                                |
+|----------------|-------------------------------|------------------------------------------------------------|
+| `preset`       | `ipv4only_realip`             | Preset (same 4 as other endpoints)                         |
+| `selectorTag`  | `PROXY`                       | Selector group name (`GLOBAL` and built-in names fall back to `PROXY`) |
+| `mixedPort`    | `7890`                        | Mixed HTTP/SOCKS listen port                               |
+| `dnsPort`      | `1053`                        | DNS listen port                                            |
+| `clashPort`    | `9191` (kernel) / `9090` (windows, android) | External controller port                     |
+| `clashSecret`  | `""`                          | Controller `secret`                                        |
+| `tunName`      | `stun`                        | TUN device name (windows / kernel; omitted on Android)     |
+| `fakeip`       | preset-dependent              | Override: `true`/`1` force FakeIP, `false`/`0` force real DNS |
+| `includePackage` | —                           | Android only: comma-separated package names to proxy       |
+| `excludePackage` | —                           | Android only: comma-separated package names to bypass      |
+
+### Presets
+
+Same 4 presets as the other exports: `ipv4only_realip`, `ipv4only_fakeip`, `ipv4plus_realip`, `ipv4plus_fakeip`.
+
+### Response
+
+Raw YAML (`Content-Type: text/yaml; charset=utf-8`). The generated config includes:
+
+- `mixed-port`, `bind-address: 127.0.0.1`, `allow-lan: false`, `mode: rule`, `ipv6: true` (TUN captures IPv6 even for `ipv4only`, preventing WebRTC IPv6 leaks)
+- `external-controller`, `secret`, `external-ui` (Yacd-meta dashboard)
+- `profile`: `store-selected` (+ `store-fake-ip` for FakeIP presets)
+- `sniffer`: HTTP/TLS/QUIC with `force-dns-mapping` and `parse-pure-ip`
+- `dns`: `redir-host` / `fake-ip`, AliDNS for CN domains, default DNS through the selector group (`#PROXY`), remote MRS rule providers via DIRECT
+- `tun`: `auto-route`, `auto-detect-interface`, `strict-route`, `dns-hijack`, `inet6-address`; `device: stun` on windows/kernel, `include-package`/`exclude-package` on Android
+- `proxies`: converted node URIs (VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / TUIC / AnyTLS; Naive is skipped with an error)
+- `proxy-groups`: `PROXY` selector containing all nodes + `DIRECT`
+- `rules`: private IPv4/IPv6 CIDRs direct → structural UDP guard `AND,((NETWORK,UDP),(NOT,((RULE-SET,geoip-cn)))),PROXY` → CN split rules → `MATCH,PROXY`
+- `rule-providers`: `MetaCubeX/meta-rules-dat` MRS (`geosite-cn`, `geoip-cn`, and `geosite-geolocation-!cn` for realip presets)
+
 ## Audit log
 
 ### GET /api/audit-log
@@ -392,6 +439,9 @@ Returns recent audit entries (newest first, max 500).
 | `export-kernel` | INFO | `N nodes` | Kernel config exported |
 | `export-windows` | INFO | `N nodes` | Windows config exported |
 | `export-android` | INFO | `N nodes` | Android (SFA) config exported |
+| `export-mihomo-kernel` | INFO | `N nodes` | Mihomo kernel YAML exported |
+| `export-mihomo-windows` | INFO | `N nodes` | Mihomo Windows YAML exported |
+| `export-mihomo-android` | INFO | `N nodes` | Mihomo Android YAML exported |
 | `export-json` | INFO | `N outbounds` | Sing-box JSON exported |
 | `upload` | INFO | added/dupes | Node uploaded via API |
 | `upstream-add` | INFO | name/URL | Upstream source added |

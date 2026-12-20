@@ -39,6 +39,7 @@ just run
 - **`windows.js`** — Windows 桌面 sing-box config.json 生成器
 - **`android.js`** — Android (SFA) sing-box config.json 生成器
 - **`momo.js`** — OpenWrt-momo config.json 生成器
+- **`mihomo.js`** — Mihomo (Clash.Meta) YAML 配置生成器
 - **`i18n.js`** — Web UI 本地化字典（en / zh）
 - **`ui.html.js`** — Web UI HTML 模板 + 内联 JavaScript
 - **`css.js`** — Web UI 样式表

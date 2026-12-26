@@ -5,10 +5,20 @@
  */
 
 import { buildAndroidConfig } from "./android.js";
+import { analyzeNode } from "./country.js";
 import { exportSingBox } from "./export.js";
 import { buildKernelConfig } from "./kernel.js";
 import { buildMihomoConfig } from "./mihomo.js";
 import { buildMomoConfig } from "./momo.js";
+import {
+	getTokens,
+	handleGetCountries,
+	handleGetUpstreamNodes,
+	nodeKey,
+	occupiedDedicated,
+	resolveTokenSelection,
+	tokenKind,
+} from "./selection.js";
 import {
 	appendAudit,
 	checkBrute,
@@ -40,7 +50,6 @@ import {
 	validateSession,
 } from "./shared.js";
 import {
-	getTokens,
 	handleCreateToken,
 	handleDeleteToken,
 	handleGetTokens,
@@ -58,9 +67,7 @@ import {
 	handleDeleteUpstream,
 	handleGetUpstream,
 	handleSyncUpstream,
-	loadAllUpstreamNodes,
-	saveUpstreamUrls,
-	syncOneUpstream,
+	syncUpstreamSources,
 } from "./upstream.js";
 import { buildWindowsConfig } from "./windows.js";
 
@@ -320,6 +327,7 @@ async function resolveExportAuth(req, env, logAction) {
 	const sessionToken = getSessionToken(req);
 	const sessionOk = await validateSession(env.store, sessionToken);
 	let authType = "";
+	let tokenConfig = null;
 	let scopedNodes = null;
 
 	if (sessionOk) {
@@ -331,7 +339,8 @@ async function resolveExportAuth(req, env, logAction) {
 			authType = "primary";
 		} else if (scoped[queryToken]) {
 			authType = "scoped";
-			scopedNodes = scoped[queryToken].nodes || [];
+			tokenConfig = scoped[queryToken];
+			scopedNodes = tokenConfig.nodes || [];
 		} else {
 			const ip = clientIP(req);
 			const brute = await checkBrute(env.store, ip);
@@ -351,6 +360,8 @@ async function resolveExportAuth(req, env, logAction) {
 	const stored = await getNodes(env.store);
 	const all = [...envNodes, ...stored].filter(Boolean);
 	const urls = await getUpstreamUrls(env.store);
+	const tokens = await getTokens(env.store);
+	const occupied = occupiedDedicated(tokens);
 
 	let sourceEntry = null;
 	if (sourceHash) {
@@ -372,69 +383,80 @@ async function resolveExportAuth(req, env, logAction) {
 
 	let upstreamWarning = "";
 	let selected;
+	const kind = tokenConfig ? tokenKind(tokenConfig) : "primary";
 
 	if (sourceEntry) {
-		// Source export: refresh this source on every client fetch (unless refresh=0).
 		if (shouldRefresh) {
-			const r = await syncOneUpstream(sourceEntry, env.store);
-			await saveUpstreamUrls(env.store, urls);
-			const label = sourceEntry.name || sourceEntry.hash;
-			if (!r.ok) {
-				upstreamWarning = `${label} upstream source failed to sync, serving cached nodes`;
+			const sr = await syncUpstreamSources(env.store, [sourceHash], {
+				force: true,
+			});
+			upstreamWarning = sr.warning || "";
+			if (sr.results.length > 0) {
 				await appendAudit(
 					env.store,
 					"upstream-sync",
 					clientIP(req),
-					`${label}: ${sourceEntry.lastError || r.error}`,
-					"ERROR",
-				);
-			} else {
-				await appendAudit(
-					env.store,
-					"upstream-sync",
-					clientIP(req),
-					`${label}: ${r.count} nodes`,
+					`${sourceEntry.name || sourceEntry.hash}: ${sr.failed ? "failed" : "ok"}`,
 					"INFO",
 				);
 			}
 		}
-		selected = await getUpstreamNodes(env.store, sourceEntry.hash);
+		const nodes = await getUpstreamNodes(env.store, sourceHash);
+		selected = nodes.filter(
+			(uri) => !occupied.has(nodeKey(sourceHash, analyzeNode(uri).name)),
+		);
 	} else if (authType === "primary") {
-		let allWithUpstream = all;
 		if (shouldRefresh && urls.length > 0) {
-			// 最小同步间隔：60s 内已同步过的上游跳过，防并发请求重复打上游
-			const MIN_SYNC_INTERVAL = 60 * 1000;
-			const due = urls.filter(
-				(u) => Date.now() - (u.lastSync || 0) > MIN_SYNC_INTERVAL,
+			const sr = await syncUpstreamSources(
+				env.store,
+				urls.map((u) => u.hash),
 			);
-			if (due.length > 0) {
-				// 并行同步；syncOneUpstream 内部捕获异常，单个失败不影响其他上游
-				await Promise.allSettled(due.map((u) => syncOneUpstream(u, env.store)));
-				await saveUpstreamUrls(env.store, urls);
-				const failed = due.filter((u) => u.lastError).length;
-				const detail =
-					failed > 0
-						? `${failed}/${due.length} sources failed`
-						: `${due.length} sources`;
+			upstreamWarning = sr.warning || "";
+			if (sr.results.length > 0) {
 				await appendAudit(
 					env.store,
 					"upstream-sync",
 					clientIP(req),
-					detail,
-					failed > 0 ? "ERROR" : "INFO",
+					sr.failed > 0
+						? `${sr.failed}/${sr.results.length} sources failed`
+						: `${sr.results.length} sources`,
+					sr.failed > 0 ? "ERROR" : "INFO",
 				);
-				if (failed > 0)
-					upstreamWarning = `${failed}/${due.length} upstream sources failed to sync, serving cached nodes`;
 			}
 		}
-		const upstreamNodes = await loadAllUpstreamNodes(env.store);
-		allWithUpstream = [...all, ...upstreamNodes];
-		selected = allWithUpstream;
+		const upstreamSelected = [];
+		for (const u of urls) {
+			if (!u.hash) continue;
+			const nodes = await getUpstreamNodes(env.store, u.hash);
+			for (const uri of nodes) {
+				if (occupied.has(nodeKey(u.hash, analyzeNode(uri).name))) continue;
+				upstreamSelected.push(uri);
+			}
+		}
+		selected = [...all, ...upstreamSelected];
+	} else if (tokenConfig && kind !== "nodes") {
+		const res = await resolveTokenSelection(env.store, tokenConfig, {
+			refresh: shouldRefresh,
+		});
+		upstreamWarning = res.warning || "";
+		if (kind === "dedicated" && res.nodes.length === 0) {
+			const msg = res.error || "Assigned upstream node unavailable";
+			const headers = { "X-Upstream-Warning": msg };
+			if (upstreamWarning) headers["X-Upstream-Warning"] = upstreamWarning;
+			return { _err: jsonResp({ error: msg }, 503, headers) };
+		}
+		selected = res.nodes;
 	} else {
 		selected = all.filter((n) => scopedNodes.includes(n));
 	}
 
-	return { selected, queryToken, upstreamWarning };
+	return {
+		selected,
+		queryToken,
+		upstreamWarning,
+		dedicated: kind === "dedicated",
+		tokenKind: kind,
+	};
 }
 
 /** GET /api/export/momo — export complete config.json for OpenWrt-momo */
@@ -638,6 +660,7 @@ async function handleExportMihomo(req, env, platform) {
 		selected,
 		queryToken,
 		upstreamWarning = "",
+		dedicated = false,
 		_err,
 	} = await resolveExportAuth(req, env, `export-mihomo-${platform}`);
 	if (_err) return _err;
@@ -663,6 +686,7 @@ async function handleExportMihomo(req, env, platform) {
 	options.preset = normalizePreset(options.preset);
 	options.platform = platform;
 
+	if (dedicated) options.dedicated = true;
 	const result = buildMihomoConfig(selected, options);
 	const { _meta, yaml } = result;
 	if (queryToken)
@@ -672,7 +696,11 @@ async function handleExportMihomo(req, env, platform) {
 			clientIP(req),
 			`${_meta.nodeCount} nodes`,
 		);
-	const headers = { "Content-Type": "text/yaml; charset=utf-8" };
+	const headers = {
+		"Content-Type": "text/yaml; charset=utf-8",
+		"Cache-Control": "no-store",
+		"Profile-Update-Interval": "24",
+	};
 	if (upstreamWarning) headers["X-Upstream-Warning"] = upstreamWarning;
 	return new Response(yaml, { status: 200, headers });
 }
@@ -735,6 +763,10 @@ export async function handleRequest(req, env) {
 		return handleDeleteUpstream(req, env);
 	if (path === "/api/upstream/sync" && method === "POST")
 		return handleSyncUpstream(req, env);
+	if (path === "/api/countries" && method === "GET")
+		return handleGetCountries(req, env);
+	if (path === "/api/upstream/nodes" && method === "GET")
+		return handleGetUpstreamNodes(req, env);
 	if (path === "/api/audit-log" && method === "GET")
 		return handleGetAuditLog(req, env);
 	if (path === "/api/audit-log" && method === "DELETE")
@@ -769,6 +801,7 @@ function serveUI() {
 	return new Response(HTML_PAGE, {
 		headers: {
 			"Content-Type": "text/html; charset=utf-8",
+			"Cache-Control": "no-store",
 			"X-Content-Type-Options": "nosniff",
 			"X-Frame-Options": "DENY",
 			"Referrer-Policy": "no-referrer",

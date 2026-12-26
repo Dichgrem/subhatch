@@ -86,4 +86,15 @@ describe("UI shell", () => {
 		assert.ok(!HTML_PAGE.includes("optgroup label"));
 		assert.ok(HTML_PAGE.includes("source"));
 	});
+
+	it("supports searchable group picker, token filters and node inventory", () => {
+		assert.ok(HTML_PAGE.includes('id="client-group-list"'));
+		assert.ok(HTML_PAGE.includes("renderClientGroupList"));
+		assert.ok(HTML_PAGE.includes('id="token-search"'));
+		assert.ok(HTML_PAGE.includes('id="token-kind-filter"'));
+		assert.ok(HTML_PAGE.includes('id="country-summary"'));
+		assert.ok(HTML_PAGE.includes('id="up-node-list"'));
+		assert.ok(HTML_PAGE.includes('id="token-create-bg"'));
+		assert.ok(HTML_PAGE.includes("openCreateTokenModal"));
+	});
 });

@@ -76,6 +76,14 @@ export const MIHOMO_RULE_PROVIDERS = {
 	},
 };
 
+const OPENAI_DOMAINS = [
+	"openai.com",
+	"chatgpt.com",
+	"oaistatic.com",
+	"oaiusercontent.com",
+	"auth.openai.com",
+];
+
 const PRIVATE_RULES = [
 	"IP-CIDR,127.0.0.0/8,DIRECT,no-resolve",
 	"IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
@@ -389,9 +397,11 @@ export function buildMihomoConfig(nodeUrls, options = {}) {
 	} = exportSingBox(nodeUrls);
 	const errors = exportErrors.map((e) => e.replace(/sing-box/g, "Mihomo"));
 
+	const dedicated = Boolean(options.dedicated);
 	const used = new Set([...RESERVED_NAMES, selectorTag.toLowerCase()]);
 	for (const o of outbounds) {
-		o.tag = uniqueName(o.tag, used);
+		const base = dedicated && outbounds.length === 1 ? "ARTIST-EXIT" : o.tag;
+		o.tag = uniqueName(base, used);
 	}
 
 	const proxies = [];
@@ -424,6 +434,7 @@ export function buildMihomoConfig(nodeUrls, options = {}) {
 
 	const rules = [
 		...PRIVATE_RULES,
+		...OPENAI_DOMAINS.map((d) => `DOMAIN-SUFFIX,${d},${selectorTag}`),
 		`AND,((NETWORK,UDP),(NOT,((RULE-SET,geoip-cn)))),${selectorTag}`,
 		"RULE-SET,geosite-cn,DIRECT",
 	];
@@ -527,7 +538,7 @@ export function buildMihomoConfig(nodeUrls, options = {}) {
 			{
 				name: selectorTag,
 				type: "select",
-				proxies: [...nodeNames, "DIRECT"],
+				proxies: dedicated ? [...nodeNames] : [...nodeNames, "DIRECT"],
 			},
 		],
 		"rule-providers": ruleProviders,
@@ -544,6 +555,7 @@ export function buildMihomoConfig(nodeUrls, options = {}) {
 		yaml,
 		_meta: {
 			nodeCount: proxies.length,
+			dedicated,
 			errors: errors.length > 0 ? errors : undefined,
 		},
 	};

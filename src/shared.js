@@ -38,6 +38,33 @@ export function isValidNode(str) {
 	return VALID_SCHEMES.some((s) => str.startsWith(s));
 }
 
+export function getScheme(str) {
+	const i = String(str || "").indexOf("://");
+	return i === -1 ? "" : String(str).slice(0, i).toLowerCase();
+}
+
+/** Decode standard/base64url base64 (with or without padding) as UTF-8. */
+export function decodeBase64Utf8(input) {
+	let str = String(input || "")
+		.replace(/\s/g, "")
+		.replace(/-/g, "+")
+		.replace(/_/g, "/");
+	while (str.length % 4) str += "=";
+	if (!str) return "";
+	let bytes;
+	if (typeof atob !== "undefined") {
+		const bin = atob(str);
+		bytes = new Uint8Array(bin.length);
+		for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+	} else {
+		bytes = new Uint8Array(Buffer.from(str, "base64"));
+	}
+	if (typeof TextDecoder !== "undefined") {
+		return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+	}
+	return Buffer.from(bytes).toString("utf8");
+}
+
 export function parseEnvNodes(raw) {
 	if (!raw) return [];
 	return raw

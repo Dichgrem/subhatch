@@ -3,28 +3,27 @@
  * Converts proxy node URLs to sing-box outbound JSON config.
  */
 
-import { VALID_SCHEMES } from "./shared.js";
+import { decodeBase64Utf8, getScheme, VALID_SCHEMES } from "./shared.js";
 
 // ── Base64 helpers (workers + node compat) ──
 function b64decode(str) {
 	// Normalize base64url
-	str = str.replace(/-/g, "+").replace(/_/g, "/");
+	str = str.replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/");
 	while (str.length % 4) str += "=";
 	if (typeof atob !== "undefined") return atob(str);
 	return Buffer.from(str, "base64").toString("binary");
 }
 
 function b64utf8(str) {
-	const raw = b64decode(str);
 	try {
-		if (typeof TextDecoder !== "undefined") {
-			const arr = new Uint8Array(raw.length);
-			for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
-			return new TextDecoder("utf-8", { fatal: true }).decode(arr);
-		}
-		return decodeURIComponent(escape(raw));
+		return decodeBase64Utf8(str);
 	} catch {
-		return raw;
+		const raw = b64decode(str);
+		try {
+			return decodeURIComponent(escape(raw));
+		} catch {
+			return raw;
+		}
 	}
 }
 
@@ -126,9 +125,8 @@ function parseVless(u) {
 function parseVmess(raw) {
 	let jsonStr;
 	try {
-		jsonStr = b64decode(raw.slice(8));
-		// VMess base64 is usually UTF-8 JSON; try decoding
-		if (!jsonStr.startsWith("{")) jsonStr = b64utf8(raw.slice(8));
+		// VMess payload is base64-encoded UTF-8 JSON (often with Chinese ps).
+		jsonStr = b64utf8(raw.slice(8));
 	} catch {
 		return null;
 	}
@@ -478,4 +476,23 @@ export function exportSingBox(nodes) {
 	}
 
 	return { outbounds, errors, skipped };
+}
+
+// Protocols our Mihomo YAML generator can convert.
+export const MIHOMO_SCHEMES = new Set([
+	"vless",
+	"vmess",
+	"trojan",
+	"ss",
+	"hysteria2",
+	"hy2",
+	"tuic",
+	"anytls",
+]);
+
+/** Whether a raw node URI can be parsed and exported to Mihomo. */
+export function isMihomoNodeSupported(uri) {
+	if (!getScheme(uri) || !MIHOMO_SCHEMES.has(getScheme(uri))) return false;
+	const { outbounds } = exportSingBox([uri]);
+	return outbounds.length === 1;
 }

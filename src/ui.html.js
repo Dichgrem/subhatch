@@ -101,7 +101,7 @@ ${CSS}
               <button class="btn btn-ghost btn-sm btn-icon" onclick="openQR()" title="QR Code" data-i18n-title="sub.qrTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg></button>
             </div>
             <div class="field-hint" data-i18n-html="sub.hint">
-              Import this URL into FlClash / Clash verge rev / Clash Meta etc. Token is embedded in the URL — keep it private.
+              This link includes all local nodes (excluding aggregate sources). Import it into FlClash / Clash Verge Rev, etc. The token is embedded in the URL — keep it private.
             </div>
           </div>
         </section>
@@ -126,9 +126,13 @@ ${CSS}
                 <option value="ipv4plus_realip">IPv4+6 + RealIP</option>
                 <option value="ipv4plus_fakeip">IPv4+6 + FakeIP</option>
               </select>
-              <select id="client-group" onchange="setClientUrl()" class="select" aria-label="Group">
-                <option value="" data-i18n="client.groupAll">All</option>
-              </select>
+              <div class="combo" id="client-group-combo">
+                <input id="client-group" class="select combo-input" type="text" autocomplete="off"
+                  placeholder="All" data-i18n-placeholder="client.groupAll"
+                  aria-label="Group"
+                  onfocus="openClientGroups()" oninput="onClientGroupInput()" onkeydown="onClientGroupKey(event)">
+                <div id="client-group-list" class="combo-list" role="listbox"></div>
+              </div>
             </div>
             <div class="sub-url-wrap">
               <code id="client-url-text" style="font-size:11px">Loading…</code>
@@ -161,9 +165,20 @@ ${CSS}
 
         <section class="panel" id="panel-tokens" role="tabpanel" aria-labelledby="tab-tokens">
           <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
               <div class="card-label" style="margin-bottom:0" data-i18n="tokens.title">Groups</div>
-              <button class="btn btn-ghost btn-sm" onclick="createToken()" data-i18n="tokens.create">+ Create Group</button>
+              <button class="btn btn-ghost btn-sm" onclick="openCreateTokenModal()" data-i18n="tokens.create">+ Create Group</button>
+            </div>
+            <div class="toolbar">
+              <input id="token-search" class="select token-search" type="search"
+                placeholder="Search name / owner / remark" data-i18n-placeholder="tokens.searchPlaceholder"
+                oninput="onTokenFilterChange()">
+              <select id="token-kind-filter" class="select" onchange="onTokenFilterChange()">
+                <option value="all" data-i18n="tokens.filterAll">All types</option>
+                <option value="dedicated" data-i18n="tokens.filterDedicated">Dedicated</option>
+                <option value="pool" data-i18n="tokens.filterPool">Daily group</option>
+                <option value="nodes" data-i18n="tokens.filterNodes">Local nodes</option>
+              </select>
             </div>
             <div id="token-list" class="token-list"></div>
             <div class="field-hint" style="margin-top:12px" data-i18n="tokens.hint">
@@ -184,6 +199,27 @@ ${CSS}
             <div id="upstream-list" style="margin-top:12px">
               <div style="text-align:center;color:var(--muted);padding:20px 0" data-i18n="upstream.empty">No aggregate sources. Click + Add.</div>
             </div>
+          </div>
+          <div class="card" style="margin-top:12px">
+            <div class="card-label" data-i18n="inventory.title">Node inventory &amp; allocation</div>
+            <div class="toolbar" id="inventory-toolbar">
+              <input id="up-node-search" class="select token-search" type="search"
+                placeholder="Search node / source / owner" data-i18n-placeholder="inventory.searchPlaceholder"
+                oninput="scheduleInventoryLoad()">
+              <select id="up-node-source" class="select" onchange="loadUpstreamInventory()">
+                <option value="" data-i18n="inventory.allSources">All sources</option>
+              </select>
+              <select id="up-node-country" class="select" onchange="loadUpstreamInventory()">
+                <option value="" data-i18n="inventory.allCountries">All countries</option>
+              </select>
+              <select id="up-node-status" class="select" onchange="loadUpstreamInventory()">
+                <option value="all" data-i18n="inventory.statusAll">All status</option>
+                <option value="free" data-i18n="inventory.statusFree">Free</option>
+                <option value="assigned" data-i18n="inventory.statusAssigned">Assigned</option>
+              </select>
+            </div>
+            <div id="country-summary" class="country-summary"></div>
+            <div id="up-node-list" class="inventory-list"></div>
           </div>
         </section>
 
@@ -235,6 +271,55 @@ ${CSS}
     </div>
   </div>
 
+  <!-- ── Create / edit token modal ── -->
+  <div id="token-create-bg" class="modal-backdrop">
+    <div class="card modal-card wide">
+      <div class="modal-head">
+        <div class="card-label" id="token-create-title" data-i18n="tokenCreate.title">Create group</div>
+        <button class="btn btn-ghost btn-sm" onclick="closeCreateTokenModal()" data-i18n="common.close">Close</button>
+      </div>
+      <div class="form-grid">
+        <label class="form-field"><span data-i18n="tokenCreate.kind">Type</span>
+          <select id="new-token-kind" class="select" onchange="onNewTokenKindChange()">
+            <option value="dedicated" data-i18n="tokens.filterDedicated">Dedicated node</option>
+            <option value="pool" data-i18n="tokens.filterPool">Daily group</option>
+            <option value="nodes" data-i18n="tokens.filterNodes">Local nodes</option>
+          </select>
+        </label>
+        <label class="form-field"><span data-i18n="tokenCreate.name">Name</span>
+          <input id="new-token-name" class="select" type="text" maxlength="120">
+        </label>
+        <label class="form-field"><span data-i18n="tokenCreate.owner">Employee</span>
+          <input id="new-token-owner" class="select" type="text" maxlength="100" placeholder="Employee name" data-i18n-placeholder="tokenCreate.ownerPlaceholder">
+        </label>
+        <label class="form-field"><span data-i18n="tokenCreate.remark">Remark</span>
+          <input id="new-token-remark" class="select" type="text" maxlength="500" placeholder="Internal note" data-i18n-placeholder="tokenCreate.remarkPlaceholder">
+        </label>
+      </div>
+      <div id="new-token-dedicated-fields" class="form-grid">
+        <label class="form-field"><span data-i18n="tokenCreate.source">Source</span>
+          <select id="new-token-source" class="select" onchange="onNewTokenSourceChange()"></select>
+        </label>
+        <label class="form-field"><span data-i18n="tokenCreate.node">Node</span>
+          <select id="new-token-node" class="select"></select>
+        </label>
+      </div>
+      <div id="new-token-pool-fields" class="form-grid">
+        <div class="form-field"><span data-i18n="tokenCreate.sources">Sources</span>
+          <div id="new-token-sources" class="check-list"></div>
+        </div>
+        <label class="form-field"><span data-i18n="tokenCreate.country">Country</span>
+          <select id="new-token-country" class="select"></select>
+        </label>
+      </div>
+      <div class="err-msg" id="token-create-err"></div>
+      <div style="margin-top:14px;display:flex;gap:10px">
+        <button class="btn btn-primary" onclick="saveNewToken()" data-i18n="common.save">Save</button>
+        <button class="btn btn-ghost" onclick="closeCreateTokenModal()" data-i18n="common.cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ── Token node selector modal ── -->
   <div id="token-modal-bg" class="modal-backdrop">
     <div class="card modal-card wide">
@@ -267,7 +352,18 @@ let subUrl      = '';
 let tokens      = {};
 let primarySubToken = '';
 let upstreamSources = [];
+let countries = [];
+let inventoryNodes = [];
+let inventoryTotal = 0;
+let unknownCountryCount = 0;
 let editingToken = null;
+let editingTokenForm = null;
+let selectedClientGroup = '';
+let clientGroupItems = [];
+let clientGroupFiltered = [];
+let tokenSearch = '';
+let tokenKindFilter = 'all';
+let inventoryTimer = null;
 let latestVersion = null;
 
 // ── i18n ──
@@ -406,6 +502,7 @@ function initRailKeys() {
   initLang();
   initTheme();
   initRailKeys();
+  ['client-core', 'client-platform', 'client-preset'].forEach(initCustomSelect);
   window.addEventListener('hashchange', () => showTab(tabFromHash(), { updateHash: false }));
   if (SESSION) {
     const ok = await verifySession();
@@ -594,60 +691,256 @@ function upstreamLabel(u) {
   try { return new URL(u.url).hostname; } catch { return "Source " + String(u.hash || "").slice(0, 6); }
 }
 
+function clientTokenLabel(config) {
+  const parts = [];
+  if (config?.name) parts.push(config.name);
+  else parts.push(t('tokens.unnamed'));
+  if (config?.owner) parts.push(config.owner);
+  if (config?.country) parts.push(config.country);
+  return parts.join(' · ');
+}
+
 function renderClientGroups() {
-  const sel = document.getElementById("client-group");
-  if (!sel) return;
-  const prev = sel.value;
-  const scopedOpts = Object.entries(tokens).map(([token, config]) => {
-    const label = (config && config.name) || t('tokens.unnamed');
-    return \`<option value="\${escHtml(token)}">\${escHtml(label)}</option>\`;
-  });
-  const upstreamOpts = upstreamSources
-    .filter(u => u.hash)
-    .map(u => \`<option value="upstream:\${escHtml(u.hash)}">\${escHtml(upstreamLabel(u))}</option>\`);
-  const opts = [\`<option value="">\${escHtml(t('client.groupAll'))}</option>\`];
-  opts.push(...scopedOpts, ...upstreamOpts);
-  sel.innerHTML = opts.join("");
-  const exists = prev === ""
-    || (prev.startsWith("upstream:")
-      ? upstreamSources.some(u => "upstream:" + (u.hash || "") === prev)
-      : Boolean(tokens[prev]));
-  sel.value = exists ? prev : "";
+  const input = document.getElementById("client-group");
+  if (!input) return;
+  clientGroupItems = [{ value: "", label: t('client.groupAll'), kind: "all" }];
+  for (const [token, config] of Object.entries(tokens)) {
+    clientGroupItems.push({
+      value: token,
+      label: clientTokenLabel(config),
+      kind: config?.kind || 'nodes',
+    });
+  }
+  for (const u of upstreamSources) {
+    if (!u.hash) continue;
+    clientGroupItems.push({
+      value: "upstream:" + u.hash,
+      label: upstreamLabel(u),
+      kind: "upstream",
+    });
+  }
+  const exists = clientGroupItems.some(i => i.value === selectedClientGroup);
+  if (!exists) selectedClientGroup = "";
+  const current = clientGroupItems.find(i => i.value === selectedClientGroup);
+  if (document.activeElement !== input) input.value = current ? current.label : '';
+  renderClientGroupList("");
   if (subUrl) setClientUrl();
 }
 
+function renderClientGroupList(query) {
+  const list = document.getElementById("client-group-list");
+  if (!list) return;
+  const q = String(query || '').trim().toLowerCase();
+  clientGroupFiltered = clientGroupItems.filter(item =>
+    !q || item.label.toLowerCase().includes(q) || item.value.toLowerCase().includes(q)
+  );
+  list.innerHTML = '';
+  if (clientGroupFiltered.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'combo-empty';
+    empty.textContent = t('client.groupEmpty');
+    list.appendChild(empty);
+    return;
+  }
+  clientGroupFiltered.forEach((item) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'combo-item' + (item.value === selectedClientGroup ? ' selected' : '');
+    btn.textContent = item.label;
+    btn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      selectClientGroup(item.value);
+    });
+    list.appendChild(btn);
+  });
+}
+
+function openClientGroups() {
+  renderClientGroupList('');
+  const list = document.getElementById('client-group-list');
+  list?.classList.add('open');
+  const input = document.getElementById('client-group');
+  if (input) input.select();
+}
+
+function onClientGroupInput() {
+  renderClientGroupList(document.getElementById('client-group')?.value || '');
+  document.getElementById('client-group-list')?.classList.add('open');
+}
+
+function closeClientGroups() {
+  document.getElementById('client-group-list')?.classList.remove('open');
+}
+
+function selectClientGroup(value) {
+  selectedClientGroup = value || '';
+  const input = document.getElementById('client-group');
+  const item = clientGroupItems.find(i => i.value === selectedClientGroup);
+  if (input) input.value = item ? item.label : '';
+  closeClientGroups();
+  setClientUrl();
+}
+
+function onClientGroupKey(e) {
+  if (e.key === 'Escape') { closeClientGroups(); return; }
+  if (e.key === 'Enter') {
+    const first = clientGroupFiltered[0];
+    if (first) { e.preventDefault(); selectClientGroup(first.value); }
+  }
+  if (e.key === 'ArrowDown') {
+    const first = document.querySelector('#client-group-list .combo-item');
+    if (first) { e.preventDefault(); first.focus(); }
+  }
+}
+
+// ── Custom select (config export dropdowns) ──
+function closeAllCustomSelects(exceptId) {
+  document.querySelectorAll('.custom-select .combo-list.open').forEach((list) => {
+    if (exceptId && list.id === exceptId) return;
+    list.classList.remove('open');
+    const btn = list.parentElement?.querySelector('.custom-select-btn');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function toggleCustomSelect(id) {
+  const list = document.getElementById(id + '-list');
+  const btn = document.getElementById(id + '-btn');
+  if (!list || !btn) return;
+  const willOpen = !list.classList.contains('open');
+  closeAllCustomSelects(list.id);
+  closeClientGroups();
+  list.classList.toggle('open', willOpen);
+  btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+}
+
+function syncCustomSelect(id) {
+  const sel = document.getElementById(id);
+  const btn = document.getElementById(id + '-btn');
+  const list = document.getElementById(id + '-list');
+  if (!sel || !btn || !list) return;
+  const selected = sel.options[sel.selectedIndex];
+  btn.textContent = selected ? selected.textContent : '';
+  list.innerHTML = '';
+  for (const opt of sel.options) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'combo-item' + (opt.value === sel.value ? ' selected' : '');
+    item.setAttribute('role', 'option');
+    item.textContent = opt.textContent;
+    item.addEventListener('mousedown', (e) => e.preventDefault());
+    item.addEventListener('click', () => {
+      sel.value = opt.value;
+      closeAllCustomSelects();
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      syncCustomSelect(id);
+    });
+    list.appendChild(item);
+  }
+}
+
+function initCustomSelect(id) {
+  const sel = document.getElementById(id);
+  if (!sel || sel.dataset.enhanced) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'combo custom-select';
+  wrap.id = id + '-combo';
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = id + '-btn';
+  btn.className = 'combo-input custom-select-btn';
+  btn.setAttribute('aria-haspopup', 'listbox');
+  btn.setAttribute('aria-expanded', 'false');
+  const list = document.createElement('div');
+  list.className = 'combo-list';
+  list.id = id + '-list';
+  list.setAttribute('role', 'listbox');
+  wrap.appendChild(btn);
+  wrap.appendChild(list);
+  sel.dataset.enhanced = '1';
+  btn.addEventListener('click', () => toggleCustomSelect(id));
+  btn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!list.classList.contains('open')) toggleCustomSelect(id);
+      const first = list.querySelector('.combo-item');
+      if (first) first.focus();
+    } else if (e.key === 'Escape') {
+      closeAllCustomSelects();
+    }
+  });
+  sel.addEventListener('change', () => syncCustomSelect(id));
+  syncCustomSelect(id);
+}
+
 // ── Render tokens ──
+function tokenKindOf(config) {
+  return config?.kind || 'nodes';
+}
+
 function renderTokens() {
   renderClientGroups();
   const list = document.getElementById('token-list');
   const entries = Object.entries(tokens);
   const tokenBadge = document.getElementById('tab-badge-tokens');
   if (tokenBadge) tokenBadge.textContent = entries.length ? String(entries.length) : '';
+  const q = String(tokenSearch || '').trim().toLowerCase();
+  const filtered = entries.filter(([, config]) => {
+    const kind = tokenKindOf(config);
+    if (tokenKindFilter !== 'all' && kind !== tokenKindFilter) return false;
+    if (!q) return true;
+    const hay = [config.name, config.owner, config.remark, config.country, config.nodeName, config.sourceHash]
+      .filter(Boolean).join(' ').toLowerCase();
+    return hay.includes(q);
+  });
   if (entries.length === 0) {
     list.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:.75rem;padding:12px 0">' + t('tokens.empty') + '</div>';
     return;
   }
-  list.innerHTML = entries.map(([token, config]) => {
+  if (filtered.length === 0) {
+    list.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:.75rem;padding:12px 0">' + t('tokens.noMatch') + '</div>';
+    return;
+  }
+  list.innerHTML = filtered.map(([token, config]) => {
     const name = config.name || t('tokens.unnamed');
+    const kind = tokenKindOf(config);
     const nodes = config.nodes || [];
+    const count = config.resolvedCount != null ? config.resolvedCount : (kind === 'nodes' ? nodes.length : (kind === 'dedicated' ? 1 : 0));
     const tokenUrl = subUrl ? \`\${new URL(subUrl).origin}/sub?token=\${encodeURIComponent(token)}\` : '';
+    const country = config.country ? \`<span class="token-country">\${escHtml(config.country)}</span>\` : '';
+    const owner = config.owner ? \`<span class="token-owner" title="\${escHtml(config.owner)}">\${escHtml(config.owner)}</span>\` : '';
+    const remark = config.remark ? \`<span class="token-remark" title="\${escHtml(config.remark)}">\${escHtml(config.remark)}</span>\` : '';
+    const editBtn = kind === 'nodes'
+      ? \`<button class="btn btn-ghost btn-sm btn-icon" onclick="editTokenNodes('\${token}')" title="\${t('tokens.editNodesTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>\`
+      : \`<button class="btn btn-ghost btn-sm btn-icon" onclick="openEditTokenModal('\${token}')" title="\${t('tokens.editTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>\`;
     return \`
       <div class="token-row">
         <div class="token-info">
-          <span class="token-name-label" onclick="editTokenName('\${token}')" title="\${t('tokens.renameTitle')}">\${escHtml(name)}</span>
+          <span class="badge kind-\${kind}">\${t('tokens.type.' + kind)}</span>
+          \${country}
+          <span class="token-name-label" onclick="editToken('\${token}')" title="\${t('tokens.renameTitle')}">\${escHtml(name)}</span>
+          \${owner}\${remark}
           <code class="token-val" onclick="copyToken('\${token}')" title="\${t('tokens.copyTitle')}">\${token.substring(0,16)}…</code>
-          <span class="badge">\${t('tokens.badge', { n: nodes.length })}</span>
+          <span class="badge">\${t('tokens.badge', { n: count })}</span>
         </div>
         <div class="token-acts">
           <button class="btn btn-ghost btn-sm btn-icon" onclick="copyTokenUrl('\${tokenUrl}')" title="\${t('tokens.copyUrlTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           <button class="btn btn-ghost btn-sm btn-icon" onclick="showTokenQR('\${token}')" title="\${t('tokens.qrTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg></button>
           <button class="btn btn-ghost btn-sm btn-icon" onclick="rotateScopedToken('\${token}')" title="\${t('tokens.rotateTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
-          <button class="btn btn-ghost btn-sm btn-icon" onclick="editTokenNodes('\${token}')" title="\${t('tokens.editNodesTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>
+          \${editBtn}
           <button class="btn btn-ghost btn-sm btn-icon" onclick="deleteToken('\${token}')" title="\${t('tokens.deleteTitle')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button>
         </div>
       </div>
     \`;
   }).join('');
+}
+
+function onTokenFilterChange() {
+  tokenSearch = document.getElementById('token-search')?.value || '';
+  tokenKindFilter = document.getElementById('token-kind-filter')?.value || 'all';
+  renderTokens();
 }
 
 // ── Add node ──
@@ -768,23 +1061,14 @@ async function copySubUrl() {
 
 // ── Token CRUD ──
 
-async function createToken() {
-  const name = prompt(t('prompt.tokenNameOptional'), '');
-  if (name === null) return;
-  const { ok, data } = await api('POST', '/api/sub-tokens', { name: name || '' });
-  if (!ok) { toast('Failed to create token', 'err'); return; }
-  tokens[data.token] = { name: data.name, nodes: data.nodes };
-  renderTokens();
-  editTokenNodes(data.token);
-  toast(t('toast.tokenCreated'), 'ok');
-}
-
 async function deleteToken(token) {
   if (!confirm(t('confirm.deleteToken', { prefix: token.substring(0, 8) }))) return;
   const { ok } = await api('DELETE', \`/api/sub-tokens?token=\${encodeURIComponent(token)}\`);
   if (!ok) { toast('Failed to delete token', 'err'); return; }
   delete tokens[token];
   renderTokens();
+  loadCountries();
+  loadUpstreamInventory();
   toast(t('toast.tokenDeleted'), 'ok');
 }
 
@@ -792,8 +1076,14 @@ async function rotateScopedToken(oldToken) {
   if (!confirm(t('confirm.rotateToken', { prefix: oldToken.substring(0, 8) }))) return;
   const { ok, data } = await api('POST', '/api/sub-tokens/rotate', { token: oldToken });
   if (!ok) { toast('Failed to rotate token', 'err'); return; }
-  delete tokens[oldToken];
-  tokens[data.token] = { name: data.name, nodes: data.nodes };
+  const fresh = data.token;
+  const { token: _ignored, ...config } = data;
+  const nextTokens = {};
+  for (const [key, value] of Object.entries(tokens)) {
+    if (key === oldToken) nextTokens[fresh] = config;
+    else nextTokens[key] = value;
+  }
+  tokens = nextTokens;
   renderTokens();
   toast(t('toast.tokenRotated'), 'ok');
 }
@@ -807,6 +1097,192 @@ async function editTokenName(token) {
   tokens[token].name = name;
   renderTokens();
   toast(t('toast.nameUpdated'), 'ok');
+}
+
+function editToken(token) {
+  const config = tokens[token];
+  if (!config) return;
+  if (tokenKindOf(config) === 'nodes') editTokenName(token);
+  else openEditTokenModal(token);
+}
+
+// ── Create / edit token modal ──
+function fillSelect(el, options, selected) {
+  el.innerHTML = '';
+  options.forEach(([value, label]) => {
+    const opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = label;
+    el.appendChild(opt);
+  });
+  if (selected !== undefined && options.some(o => o[0] === selected)) el.value = selected;
+}
+
+function populateCreateSources(selected) {
+  const el = document.getElementById('new-token-source');
+  fillSelect(el, upstreamSources.filter(u => u.hash).map(u => [u.hash, upstreamLabel(u)]), selected);
+}
+
+function populateCreateCountries(selected) {
+  const el = document.getElementById('new-token-country');
+  const opts = [['', t('tokenCreate.countryAll')]];
+  for (const c of countries) {
+    opts.push([c.code, \`\${c.flag || ''}\${c.label || c.code} (\${c.free != null ? c.free + '/' : ''}\${c.count || 0})\`]);
+  }
+  fillSelect(el, opts, selected || '');
+}
+
+function populatePoolSources(selectedList) {
+  const box = document.getElementById('new-token-sources');
+  box.innerHTML = '';
+  const selected = new Set(selectedList || []);
+  for (const u of upstreamSources.filter(u => u.hash)) {
+    const label = document.createElement('label');
+    label.className = 'token-node-check';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = u.hash;
+    input.checked = selected.has(u.hash) || (!selectedList && upstreamSources.filter(x => x.hash)[0]?.hash === u.hash);
+    const span = document.createElement('span');
+    span.textContent = upstreamLabel(u);
+    label.appendChild(input);
+    label.appendChild(span);
+    box.appendChild(label);
+  }
+  if (!box.children.length) {
+    box.innerHTML = '<div class="field-hint">' + t('tokenCreate.noSources') + '</div>';
+  }
+}
+
+async function loadDedicatedNodeOptions(sourceHash, selectedNode) {
+  const el = document.getElementById('new-token-node');
+  el.innerHTML = '<option value="">' + escHtml(t('common.loading')) + '</option>';
+  if (!sourceHash) {
+    fillSelect(el, [['', t('tokenCreate.noNodes')]], '');
+    return;
+  }
+  const { ok, data } = await api('GET', '/api/upstream/nodes?source=' + encodeURIComponent(sourceHash) + '&status=all&pageSize=200');
+  if (!ok) { fillSelect(el, [['', t('tokenCreate.noNodes')]], ''); return; }
+  const nodes = (data.nodes || []).filter(n => n.eligible && (n.status === 'free' || n.nodeName === selectedNode));
+  if (!nodes.length) {
+    fillSelect(el, [['', t('tokenCreate.noNodes')]], '');
+    return;
+  }
+  fillSelect(el, nodes.map(n => {
+    const where = n.country?.flag ? n.country.flag + ' ' + (n.country.label || n.country.code) + ' · ' : '';
+    const occ = n.status === 'assigned' ? ' · ' + (n.assignedTo?.owner || t('inventory.statusAssigned')) : '';
+    return [n.nodeName, where + n.nodeName + occ];
+  }), selectedNode || nodes[0].nodeName);
+}
+
+async function onNewTokenSourceChange() {
+  const source = document.getElementById('new-token-source')?.value || '';
+  await loadDedicatedNodeOptions(source);
+}
+
+function onNewTokenKindChange() {
+  const kind = document.getElementById('new-token-kind')?.value || 'dedicated';
+  document.getElementById('new-token-dedicated-fields').style.display = kind === 'dedicated' ? '' : 'none';
+  document.getElementById('new-token-pool-fields').style.display = kind === 'pool' ? '' : 'none';
+}
+
+async function openCreateTokenModal(prefill = {}) {
+  editingTokenForm = null;
+  document.getElementById('token-create-title').textContent = t('tokenCreate.title');
+  const kindEl = document.getElementById('new-token-kind');
+  kindEl.disabled = false;
+  const kind = prefill.kind || 'dedicated';
+  kindEl.value = kind;
+  document.getElementById('new-token-name').value = prefill.name || '';
+  document.getElementById('new-token-owner').value = prefill.owner || '';
+  document.getElementById('new-token-remark').value = prefill.remark || '';
+  document.getElementById('token-create-err').textContent = '';
+  populateCreateSources(prefill.sourceHash || '');
+  populateCreateCountries(prefill.country || '');
+  populatePoolSources(prefill.sources || null);
+  const sourceSel = document.getElementById('new-token-source');
+  sourceSel.disabled = false;
+  document.getElementById('new-token-node').disabled = false;
+  document.getElementById('new-token-country').disabled = false;
+  if (kind === 'dedicated') await loadDedicatedNodeOptions(sourceSel.value, prefill.nodeName || '');
+  onNewTokenKindChange();
+  document.getElementById('token-create-bg').style.display = 'flex';
+}
+
+async function openEditTokenModal(token) {
+  const config = tokens[token];
+  if (!config) return;
+  editingTokenForm = token;
+  const kind = tokenKindOf(config);
+  document.getElementById('token-create-title').textContent = t('tokenCreate.editTitle');
+  const kindEl = document.getElementById('new-token-kind');
+  kindEl.value = kind;
+  kindEl.disabled = true;
+  document.getElementById('new-token-name').value = config.name || '';
+  document.getElementById('new-token-owner').value = config.owner || '';
+  document.getElementById('new-token-remark').value = config.remark || '';
+  document.getElementById('token-create-err').textContent = '';
+  populateCreateSources(config.sourceHash || '');
+  populateCreateCountries(config.country || '');
+  populatePoolSources(config.sources || []);
+  document.getElementById('new-token-source').disabled = true;
+  document.getElementById('new-token-node').disabled = true;
+  if (kind === 'dedicated') await loadDedicatedNodeOptions(config.sourceHash, config.nodeName);
+  onNewTokenKindChange();
+  document.getElementById('token-create-bg').style.display = 'flex';
+}
+
+function closeCreateTokenModal() {
+  document.getElementById('token-create-bg').style.display = 'none';
+  editingTokenForm = null;
+}
+
+async function saveNewToken() {
+  const err = document.getElementById('token-create-err');
+  err.textContent = '';
+  const kind = document.getElementById('new-token-kind').value;
+  const name = document.getElementById('new-token-name').value.trim();
+  const owner = document.getElementById('new-token-owner').value.trim();
+  const remark = document.getElementById('new-token-remark').value.trim();
+  if (kind === 'dedicated' && !owner) { err.textContent = t('tokenCreate.ownerRequired'); return; }
+  let body = { kind, name, owner, remark };
+  if (kind === 'dedicated') {
+    const sourceHash = document.getElementById('new-token-source').value;
+    const nodeName = document.getElementById('new-token-node').value;
+    if (!sourceHash || !nodeName) { err.textContent = t('tokenCreate.nodeRequired'); return; }
+    body.sourceHash = sourceHash;
+    body.nodeName = nodeName;
+  } else if (kind === 'pool') {
+    const sources = [...document.querySelectorAll('#new-token-sources input:checked')].map(cb => cb.value);
+    if (!sources.length) { err.textContent = t('tokenCreate.sourcesRequired'); return; }
+    body.sources = sources;
+    body.country = document.getElementById('new-token-country').value || null;
+  }
+  if (editingTokenForm) {
+    body.token = editingTokenForm;
+    const { ok, data } = await api('PUT', '/api/sub-tokens', body);
+    if (!ok) { err.textContent = data.error || t('toast.failed'); return; }
+    const { token: _ignored, ...config } = data;
+    tokens[editingTokenForm] = { ...tokens[editingTokenForm], ...config };
+    closeCreateTokenModal();
+    renderTokens();
+    loadTokens();
+    loadCountries();
+    loadUpstreamInventory();
+    toast(t('toast.tokenUpdated'), 'ok');
+    return;
+  }
+  const { ok, data } = await api('POST', '/api/sub-tokens', body);
+  if (!ok) { err.textContent = data.error || t('toast.failed'); return; }
+  const { token: fresh, ...config } = data;
+  tokens[fresh] = config;
+  closeCreateTokenModal();
+  renderTokens();
+  loadTokens();
+  loadCountries();
+  loadUpstreamInventory();
+  if (kind === 'nodes') editTokenNodes(fresh);
+  toast(t('toast.tokenCreated'), 'ok');
 }
 
 function editTokenNodes(token) {
@@ -939,13 +1415,13 @@ function onClientCoreChange() {
   const platforms = CLIENT_PLATFORMS[core] || CLIENT_PLATFORMS.singbox;
   sel.innerHTML = platforms.map(([v, label]) => \`<option value="\${v}">\${label}</option>\`).join("");
   sel.value = platforms.some(([v]) => v === current) ? current : platforms[0][0];
+  syncCustomSelect('client-platform');
   setClientUrl();
 }
 
 function clientExportUrl(platform, preset) {
   const path = clientExportPath(platform);
-  const groupEl = document.getElementById("client-group");
-  const group = groupEl ? groupEl.value : "";
+  const group = selectedClientGroup || "";
   if (!group) {
     return subUrl.replace("/sub?", path + "?") + "&preset=" + preset;
   }
@@ -1069,6 +1545,14 @@ async function loadUpstream() {
   upstreamSources = data.urls || [];
   renderUpstream(upstreamSources);
   renderClientGroups();
+  await loadCountries();
+  renderInventoryFilters();
+  await loadUpstreamInventory();
+}
+
+function formatLabel(format) {
+  if (!format) return '';
+  return t('upstream.format.' + format) || format;
 }
 
 function renderUpstream(urls) {
@@ -1079,16 +1563,32 @@ function renderUpstream(urls) {
   }
   list.innerHTML = urls.map((u, i) => {
     const age = u.lastSync ? fmtTime(u.lastSync) : t('upstream.never');
-    const status = u.lastError
-      ? \`<span class="upstream-badge err">\${escHtml(u.lastError)}</span>\`
-      : \`<span class="upstream-badge ok">\${t('upstream.nodes', { n: u.nodeCount || 0 })}</span>\`;
+    const format = u.lastFormat ? formatLabel(u.lastFormat) : '';
+    let status = '';
+    if (u.lastError) {
+      const cached = u.nodeCount ? ' · ' + t('upstream.usingCache', { n: u.nodeCount }) : '';
+      status = \`<span class="upstream-badge err" title="\${escHtml(u.lastError)}">\${escHtml(u.lastError)}\${cached}</span>\`;
+    } else {
+      status = \`<span class="upstream-badge ok">\${t('upstream.nodes', { n: u.nodeCount || 0 })}</span>\`;
+    }
+    const protocols = u.protocols && Object.keys(u.protocols).length
+      ? Object.entries(u.protocols).map(([k, v]) => \`\${k}:\${v}\`).join(' ')
+      : '';
+    const unsupported = u.unsupportedProtocols && Object.keys(u.unsupportedProtocols).length
+      ? Object.entries(u.unsupportedProtocols).map(([k, v]) => \`\${k}:\${v}\`).join(' ')
+      : '';
     const name = u.name || u.url.split('/').slice(0, 3).join('/');
     const showUrl = u.url && u.url !== name;
     return \`<div class="upstream-row">
       <div class="upstream-main">
         <div class="upstream-name" title="\${escHtml(name)}">\${escHtml(name)}</div>
         \${showUrl ? \`<div class="upstream-url" title="\${escHtml(u.url)}">\${escHtml(u.url)}</div>\` : ''}
-        <div class="upstream-meta">\${status}<span class="upstream-age">\${age}</span></div>
+        <div class="upstream-meta">\${status}<span class="upstream-age">\${age}</span>
+          \${format ? \`<span class="upstream-badge">\${escHtml(format)}</span>\` : ''}
+          \${u.mihomoSupported != null ? \`<span class="upstream-badge">\${t('upstream.mihomoSupported', { n: u.mihomoSupported })}</span>\` : ''}
+          \${protocols ? \`<span class="upstream-protocols">\${escHtml(protocols)}</span>\` : ''}
+          \${unsupported ? \`<span class="upstream-badge" style="color:var(--amber)">\${escHtml(t('upstream.unsupported', { list: unsupported }))}</span>\` : ''}
+        </div>
       </div>
       <div class="upstream-acts">
         <button class="btn btn-ghost btn-sm" onclick="syncUpstream(\${i})">\${t('upstream.sync')}</button>
@@ -1097,6 +1597,179 @@ function renderUpstream(urls) {
     </div>\`;
   }).join('');
 }
+
+// ── Countries & node inventory ──
+async function loadCountries() {
+  const { ok, data } = await api('GET', '/api/countries');
+  if (!ok) return;
+  countries = data.countries || [];
+  const unknown = data.unknown || { count: 0 };
+  unknownCountryCount = unknown.count || 0;
+  renderCountrySummary(unknown);
+}
+
+function renderCountrySummary(unknown) {
+  const box = document.getElementById('country-summary');
+  if (!box) return;
+  box.innerHTML = '';
+  if (!countries.length && !(unknown && unknown.count)) {
+    box.innerHTML = '';
+    return;
+  }
+  for (const c of countries) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'country-chip';
+    chip.textContent = \`\${c.flag || ''} \${c.label || c.code} \${c.free != null ? '· ' + c.free : ''}/\${c.count || 0}\`;
+    chip.title = t('inventory.countryChipTitle', { free: c.free || 0, total: c.count || 0 });
+    chip.addEventListener('click', () => {
+      const sel = document.getElementById('up-node-country');
+      if (sel) { sel.value = c.code; loadUpstreamInventory(); }
+    });
+    box.appendChild(chip);
+  }
+  if (unknown && unknown.count) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'country-chip unknown';
+    chip.textContent = t('inventory.unknownChip', { n: unknown.count });
+    chip.addEventListener('click', () => {
+      const sel = document.getElementById('up-node-country');
+      if (sel) { sel.value = 'ZZ'; loadUpstreamInventory(); }
+    });
+    box.appendChild(chip);
+  }
+}
+
+function renderInventoryFilters() {
+  const sourceSel = document.getElementById('up-node-source');
+  if (sourceSel) {
+    const prev = sourceSel.value;
+    sourceSel.innerHTML = '<option value="">' + escHtml(t('inventory.allSources')) + '</option>' +
+      upstreamSources.filter(u => u.hash).map(u => \`<option value="\${escHtml(u.hash)}">\${escHtml(upstreamLabel(u))}</option>\`).join('');
+    if ([...sourceSel.options].some(o => o.value === prev)) sourceSel.value = prev;
+  }
+  const countrySel = document.getElementById('up-node-country');
+  if (countrySel) {
+    const prev = countrySel.value;
+    const opts = ['<option value="">' + escHtml(t('inventory.allCountries')) + '</option>'];
+    for (const c of countries) {
+      opts.push(\`<option value="\${escHtml(c.code)}">\${escHtml((c.flag || '') + ' ' + (c.label || c.code))}</option>\`);
+    }
+    opts.push('<option value="ZZ">' + escHtml(t('inventory.unknownCountry')) + '</option>');
+    countrySel.innerHTML = opts.join('');
+    if ([...countrySel.options].some(o => o.value === prev)) countrySel.value = prev;
+  }
+}
+
+let inventoryReq = 0;
+async function loadUpstreamInventory() {
+  const list = document.getElementById('up-node-list');
+  if (!list) return;
+  const hasUpstreamNodes = upstreamSources.some((u) => (u.nodeCount || 0) > 0) || countries.length > 0 || unknownCountryCount > 0;
+  const toolbar = document.getElementById('inventory-toolbar');
+  if (toolbar) toolbar.style.display = hasUpstreamNodes ? '' : 'none';
+  if (!hasUpstreamNodes) {
+    list.innerHTML = '<div class="inventory-empty">' + escHtml(t('inventory.noUpstreamNodes')) + '</div>';
+    return;
+  }
+  renderInventoryFilters();
+  const params = new URLSearchParams();
+  const source = document.getElementById('up-node-source')?.value || '';
+  const country = document.getElementById('up-node-country')?.value || '';
+  const status = document.getElementById('up-node-status')?.value || 'all';
+  const q = document.getElementById('up-node-search')?.value || '';
+  if (source) params.set('source', source);
+  if (country) params.set('country', country);
+  if (status && status !== 'all') params.set('status', status);
+  if (q.trim()) params.set('q', q.trim());
+  params.set('pageSize', '200');
+  const reqId = ++inventoryReq;
+  const { ok, data } = await api('GET', '/api/upstream/nodes?' + params.toString());
+  if (reqId !== inventoryReq) return;
+  if (!ok) { list.innerHTML = '<div class="field-hint">' + t('inventory.loadFailed') + '</div>'; return; }
+  inventoryNodes = data.nodes || [];
+  inventoryTotal = data.total || inventoryNodes.length;
+  if (list) list.dataset.hasNodes = hasUpstreamNodes ? '1' : '0';
+  renderInventoryList();
+}
+
+function renderInventoryList() {
+  const list = document.getElementById('up-node-list');
+  if (!list) return;
+  list.innerHTML = '';
+  if (!inventoryNodes.length) {
+    list.innerHTML = '<div class="inventory-empty">' + escHtml(t('inventory.emptyNodes')) + '</div>';
+    return;
+  }
+  const countLine = document.createElement('div');
+  countLine.className = 'field-hint';
+  countLine.style.marginTop = '8px';
+  countLine.textContent = t('inventory.showing', { n: inventoryNodes.length, total: inventoryTotal });
+  list.appendChild(countLine);
+  for (const n of inventoryNodes) {
+    const row = document.createElement('div');
+    row.className = 'inventory-row';
+    const main = document.createElement('div');
+    main.className = 'inventory-main';
+    const title = document.createElement('div');
+    title.className = 'inventory-name';
+    title.textContent = \`\${n.country?.flag || ''} \${n.nodeName} · \${n.country?.label || t('inventory.unknownCountry')}\`;
+    title.title = n.nodeName;
+    const meta = document.createElement('div');
+    meta.className = 'inventory-meta';
+    const parts = [n.sourceName || n.sourceHash, n.protocol || ''].filter(Boolean);
+    meta.textContent = parts.join(' · ');
+    main.appendChild(title);
+    main.appendChild(meta);
+    if (n.status === 'assigned' && n.assignedTo) {
+      const assigned = document.createElement('div');
+      assigned.className = 'inventory-assigned';
+      const who = [n.assignedTo.owner, n.assignedTo.name, n.assignedTo.remark].filter(Boolean).join(' · ');
+      assigned.textContent = t('inventory.assignedTo', { who });
+      main.appendChild(assigned);
+    } else if (!n.eligible && n.reason) {
+      const reason = document.createElement('div');
+      reason.className = 'inventory-reason';
+      reason.textContent = n.reason;
+      main.appendChild(reason);
+    }
+    row.appendChild(main);
+    const acts = document.createElement('div');
+    acts.className = 'inventory-acts';
+    if (n.status === 'assigned') {
+      const badge = document.createElement('span');
+      badge.className = 'upstream-badge err';
+      badge.textContent = t('inventory.statusAssigned');
+      acts.appendChild(badge);
+    } else if (n.eligible) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-ghost btn-sm';
+      btn.textContent = t('inventory.assign');
+      btn.addEventListener('click', () => openCreateTokenModal({
+        kind: 'dedicated',
+        sourceHash: n.sourceHash,
+        nodeName: n.nodeName,
+        country: n.country?.code || '',
+      }));
+      acts.appendChild(btn);
+    } else {
+      const badge = document.createElement('span');
+      badge.className = 'upstream-badge err';
+      badge.textContent = t('inventory.notAssignable');
+      acts.appendChild(badge);
+    }
+    row.appendChild(acts);
+    list.appendChild(row);
+  }
+}
+
+function scheduleInventoryLoad() {
+  clearTimeout(inventoryTimer);
+  inventoryTimer = setTimeout(loadUpstreamInventory, 250);
+}
+
 
 function showAddUpstream() {
   const url = prompt(t('prompt.subscriptionUrl'));
@@ -1268,6 +1941,13 @@ document.getElementById('qr-bg').addEventListener('click', e => {
 });
 document.getElementById('token-modal-bg').addEventListener('click', e => {
   if (e.target === document.getElementById('token-modal-bg')) closeTokenModal();
+});
+document.getElementById('token-create-bg').addEventListener('click', e => {
+  if (e.target === document.getElementById('token-create-bg')) closeCreateTokenModal();
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest('#client-group-combo')) closeClientGroups();
+  if (!e.target.closest('.custom-select')) closeAllCustomSelects();
 });
 </script>
 </body>

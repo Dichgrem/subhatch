@@ -1,7 +1,18 @@
 /**
- * subhatch — Token management (subscription, scoped tokens)
+ * subhatch — Token management (subscription, scoped tokens, dedicated/pool groups)
  */
 
+import { isKnownCountry } from "./country.js";
+import {
+	findAssignableNode,
+	findDedicatedConflict,
+	findOwnerConflict,
+	getTokens,
+	resolveLegacyNodes,
+	resolveTokenSelection,
+	saveTokens,
+	tokenKind,
+} from "./selection.js";
 import {
 	appendAudit,
 	checkBrute,
@@ -11,7 +22,6 @@ import {
 	getSubToken,
 	isValidNode,
 	jsonResp,
-	KV_TOKENS_KEY,
 	parseEnvNodes,
 	randomToken,
 	recordBrute,
@@ -20,20 +30,30 @@ import {
 	toBase64,
 	validateSession,
 } from "./shared.js";
+import { getUpstreamUrls } from "./upstream.js";
 
-// ── Scoped token storage ──
-export async function getTokens(store) {
-	const raw = await store.get(KV_TOKENS_KEY);
-	if (!raw) return {};
-	try {
-		return JSON.parse(raw);
-	} catch {
-		return {};
-	}
+const MAX_OWNER = 100;
+const MAX_NAME = 120;
+const MAX_REMARK = 500;
+
+function cleanText(value, max) {
+	return String(value == null ? "" : value)
+		.trim()
+		.slice(0, max);
 }
 
-async function saveTokens(store, tokens) {
-	await store.set(KV_TOKENS_KEY, JSON.stringify(tokens));
+async function listAllLocalNodes(env) {
+	const envNodes = parseEnvNodes(env.VLESS_NODES);
+	const stored = await getNodes(env.store);
+	return [...envNodes, ...stored].filter(Boolean);
+}
+
+async function resolvedCountFor(env, config) {
+	if (tokenKind(config) === "nodes") return (config.nodes || []).length;
+	const res = await resolveTokenSelection(env.store, config, {
+		refresh: false,
+	});
+	return res.nodes.length;
 }
 
 // ── Handlers ──
@@ -56,6 +76,7 @@ export async function handleSub(req, env) {
 
 	let allowed;
 	let who = "";
+	let tokenConfig = null;
 
 	// 判定访问权限：主 token 存在时强制鉴权（requireToken）；否则无 token 匿名放行（public）
 	const requireToken = Boolean(primary);
@@ -65,13 +86,13 @@ export async function handleSub(req, env) {
 		allowed = "all";
 		who = "primary";
 	} else if (t && scoped[t]) {
-		allowed = scoped[t].nodes;
+		tokenConfig = scoped[t];
+		allowed = scoped[t].nodes || [];
 		who = scoped[t].name || t.slice(0, 8);
 	} else if (!requireToken && !t) {
 		allowed = "all";
 		who = "public";
 	} else {
-		// token 无效（主 token 模式缺 token 已在上面拦截；此处为未知/伪造 token）——暴力尝试防护
 		const ip = clientIP(req);
 		const brute = await checkBrute(env.store, ip);
 		if (brute.blocked) {
@@ -82,13 +103,21 @@ export async function handleSub(req, env) {
 		return textResp("Unauthorized", 401);
 	}
 
-	const envNodes = parseEnvNodes(env.VLESS_NODES);
-	const stored = await getNodes(env.store);
-	const all = [...envNodes, ...stored].filter(Boolean);
-
+	const all = await listAllLocalNodes(env);
 	let selected;
-	if (allowed === "all") selected = all;
-	else selected = all.filter((n) => allowed.includes(n));
+	let upstreamWarning = "";
+
+	if (tokenConfig && tokenKind(tokenConfig) !== "nodes") {
+		const res = await resolveTokenSelection(env.store, tokenConfig, {
+			refresh: url.searchParams.get("refresh") !== "0",
+		});
+		selected = res.nodes;
+		upstreamWarning = res.warning || "";
+	} else if (allowed === "all") {
+		selected = all;
+	} else {
+		selected = resolveLegacyNodes(all, allowed);
+	}
 
 	const subIP = clientIP(req);
 	await appendAudit(
@@ -98,19 +127,19 @@ export async function handleSub(req, env) {
 		`${who}: ${selected.length} nodes`,
 	);
 
-	if (selected.length === 0) {
-		return textResp("", 200, {
-			"Content-Type": "text/plain",
-			"Profile-Update-Interval": "24",
-		});
-	}
-
-	const content = toBase64(selected.join("\n"));
-	return textResp(content, 200, {
+	const headers = {
 		"Content-Type": "text/plain; charset=utf-8",
 		"Profile-Update-Interval": "24",
 		"Cache-Control": "no-store",
-	});
+	};
+	if (upstreamWarning) headers["X-Upstream-Warning"] = upstreamWarning;
+
+	if (selected.length === 0) {
+		return textResp("", 200, headers);
+	}
+
+	const content = toBase64(selected.join("\n"));
+	return textResp(content, 200, headers);
 }
 
 export async function handleSubUrl(req, env) {
@@ -133,7 +162,22 @@ export async function handleGetTokens(req, env) {
 	}
 	const primary = await getSubToken(env.store, env.SUB_TOKEN);
 	const tokens = await getTokens(env.store);
-	return jsonResp({ primary, tokens });
+	const withCounts = {};
+	for (const [key, config] of Object.entries(tokens)) {
+		withCounts[key] = {
+			...config,
+			resolvedCount: await resolvedCountFor(env, config),
+		};
+	}
+	return jsonResp({ primary, tokens: withCounts });
+}
+
+function validateTokenText(body, { requireOwner = false } = {}) {
+	const name = cleanText(body.name, MAX_NAME);
+	const owner = cleanText(body.owner, MAX_OWNER);
+	const remark = cleanText(body.remark, MAX_REMARK);
+	if (requireOwner && !owner) return { error: "owner required" };
+	return { name, owner, remark };
 }
 
 export async function handleCreateToken(req, env) {
@@ -147,18 +191,132 @@ export async function handleCreateToken(req, env) {
 	} catch {
 		return jsonResp({ error: "Invalid JSON" }, 400);
 	}
-	const name = body?.name || "";
-	const nodes =
-		body && Array.isArray(body.nodes)
-			? body.nodes.filter((n) => typeof n === "string" && isValidNode(n))
-			: [];
-	const newToken = randomToken(24);
+	body = body || {};
+	const kind = body.kind || "nodes";
+	if (!["nodes", "dedicated", "pool"].includes(kind)) {
+		return jsonResp({ error: "Invalid token kind" }, 400);
+	}
 
 	const tokens = await getTokens(env.store);
-	tokens[newToken] = { name, nodes };
+	const newToken = randomToken(24);
+
+	if (kind === "nodes") {
+		const nodes = Array.isArray(body.nodes)
+			? body.nodes.filter((n) => typeof n === "string" && isValidNode(n))
+			: [];
+		const text = validateTokenText(body);
+		tokens[newToken] = {
+			kind: "nodes",
+			name: text.name,
+			owner: text.owner,
+			remark: text.remark,
+			nodes,
+		};
+		await saveTokens(env.store, tokens);
+		await appendAudit(
+			env.store,
+			"token-create",
+			clientIP(req),
+			text.name || "scoped",
+		);
+		return jsonResp({
+			token: newToken,
+			...tokens[newToken],
+			resolvedCount: await resolvedCountFor(env, tokens[newToken]),
+		});
+	}
+
+	if (kind === "dedicated") {
+		const text = validateTokenText(body, { requireOwner: true });
+		if (text.error) return jsonResp({ error: text.error }, 400);
+		const sourceHash = cleanText(body.sourceHash, 64);
+		const nodeName = cleanText(body.nodeName, 300);
+		if (!sourceHash || !nodeName) {
+			return jsonResp({ error: "sourceHash and nodeName required" }, 400);
+		}
+		const found = await findAssignableNode(env.store, sourceHash, nodeName);
+		if (found.error)
+			return jsonResp({ error: found.error }, found.status || 400);
+		const nodeConflict = findDedicatedConflict(tokens, sourceHash, nodeName);
+		if (nodeConflict) return jsonResp({ error: "Node already assigned" }, 409);
+		const ownerConflict = findOwnerConflict(tokens, text.owner);
+		if (ownerConflict) {
+			return jsonResp(
+				{ error: "Owner already has an active dedicated token" },
+				409,
+			);
+		}
+		const config = {
+			kind: "dedicated",
+			name: text.name || text.owner,
+			owner: text.owner,
+			remark: text.remark,
+			sourceHash,
+			nodeName,
+			country: found.country,
+			createdAt: Date.now(),
+		};
+		tokens[newToken] = config;
+		await saveTokens(env.store, tokens);
+		await appendAudit(
+			env.store,
+			"token-create",
+			clientIP(req),
+			`dedicated:${config.country}:${config.name}`,
+		);
+		return jsonResp({
+			token: newToken,
+			...config,
+			resolvedCount: await resolvedCountFor(env, config),
+		});
+	}
+
+	// pool
+	const text = validateTokenText(body);
+	const sourceHashes = Array.isArray(body.sources)
+		? [
+				...new Set(
+					body.sources.map((s) => String(s || "").trim()).filter(Boolean),
+				),
+			]
+		: [];
+	if (sourceHashes.length === 0) {
+		return jsonResp({ error: "sources required" }, 400);
+	}
+	const urls = await getUpstreamUrls(env.store);
+	if (sourceHashes.some((h) => !urls.some((u) => u.hash === h))) {
+		return jsonResp({ error: "Unknown upstream source" }, 400);
+	}
+	let country = cleanText(body.country, 8).toUpperCase();
+	if (country) {
+		if (!isKnownCountry(country)) {
+			return jsonResp({ error: "Invalid country code" }, 400);
+		}
+	} else {
+		country = null;
+	}
+	const config = {
+		kind: "pool",
+		name: text.name || (country ? `Pool ${country}` : "Pool"),
+		owner: text.owner,
+		remark: text.remark,
+		sources: sourceHashes,
+		country,
+		createdAt: Date.now(),
+	};
+	tokens[newToken] = config;
 	await saveTokens(env.store, tokens);
-	await appendAudit(env.store, "token-create", clientIP(req), name || "scoped");
-	return jsonResp({ token: newToken, name, nodes });
+	await appendAudit(
+		env.store,
+		"token-create",
+		clientIP(req),
+		`pool:${country || "ALL"}:${config.name}`,
+	);
+	return jsonResp({
+		token: newToken,
+		...config,
+		resolvedCount: await resolvedCountFor(env, config),
+	});
 }
 
 export async function handleUpdateToken(req, env) {
@@ -173,20 +331,77 @@ export async function handleUpdateToken(req, env) {
 		return jsonResp({ error: "Invalid JSON" }, 400);
 	}
 
-	const { token, name, nodes } = body || {};
+	const { token } = body || {};
 	if (!token) return jsonResp({ error: "token required" }, 400);
 
 	const tokens = await getTokens(env.store);
 	if (!tokens[token]) return jsonResp({ error: "Token not found" }, 404);
+	const config = tokens[token];
+	const kind = tokenKind(config);
 
-	if (name !== undefined) tokens[token].name = name;
-	if (nodes !== undefined) {
-		if (!Array.isArray(nodes))
-			return jsonResp({ error: "nodes must be an array" }, 400);
-		tokens[token].nodes = nodes.filter(
-			(n) => typeof n === "string" && isValidNode(n),
-		);
+	if (body.kind !== undefined && body.kind !== kind) {
+		return jsonResp({ error: "Token kind cannot be changed" }, 400);
 	}
+	if (body.name !== undefined) config.name = cleanText(body.name, MAX_NAME);
+	if (body.owner !== undefined) {
+		const owner = cleanText(body.owner, MAX_OWNER);
+		if (kind === "dedicated") {
+			if (!owner) return jsonResp({ error: "owner required" }, 400);
+			const conflict = findOwnerConflict(tokens, owner, token);
+			if (conflict) {
+				return jsonResp(
+					{ error: "Owner already has an active dedicated token" },
+					409,
+				);
+			}
+		}
+		config.owner = owner;
+	}
+	if (body.remark !== undefined)
+		config.remark = cleanText(body.remark, MAX_REMARK);
+
+	if (kind === "nodes") {
+		if (body.nodes !== undefined) {
+			if (!Array.isArray(body.nodes))
+				return jsonResp({ error: "nodes must be an array" }, 400);
+			config.nodes = body.nodes.filter(
+				(n) => typeof n === "string" && isValidNode(n),
+			);
+		}
+	} else if (kind === "pool") {
+		if (body.sources !== undefined) {
+			if (!Array.isArray(body.sources))
+				return jsonResp({ error: "sources must be an array" }, 400);
+			const sources = [
+				...new Set(
+					body.sources.map((s) => String(s || "").trim()).filter(Boolean),
+				),
+			];
+			if (sources.length === 0) {
+				return jsonResp({ error: "sources required" }, 400);
+			}
+			const urls = await getUpstreamUrls(env.store);
+			if (sources.some((h) => !urls.some((u) => u.hash === h))) {
+				return jsonResp({ error: "Unknown upstream source" }, 400);
+			}
+			config.sources = sources;
+		}
+		if (body.country !== undefined) {
+			const country = cleanText(body.country, 8).toUpperCase();
+			if (country && !isKnownCountry(country)) {
+				return jsonResp({ error: "Invalid country code" }, 400);
+			}
+			config.country = country || null;
+		}
+	} else if (kind === "dedicated") {
+		if (
+			(body.nodeName !== undefined && body.nodeName !== config.nodeName) ||
+			(body.sourceHash !== undefined && body.sourceHash !== config.sourceHash)
+		) {
+			return jsonResp({ error: "Recreate token to change assigned node" }, 400);
+		}
+	}
+
 	await saveTokens(env.store, tokens);
 	await appendAudit(
 		env.store,
@@ -196,8 +411,8 @@ export async function handleUpdateToken(req, env) {
 	);
 	return jsonResp({
 		token,
-		name: tokens[token].name,
-		nodes: tokens[token].nodes,
+		...config,
+		resolvedCount: await resolvedCountFor(env, config),
 	});
 }
 
@@ -221,16 +436,24 @@ export async function handleRotateToken(req, env) {
 
 	const config = tokens[old];
 	const fresh = randomToken(24);
-	tokens[fresh] = config;
-	delete tokens[old];
-	await saveTokens(env.store, tokens);
+	// Preserve token ordering so rotating one group does not move its row.
+	const nextTokens = {};
+	for (const [key, value] of Object.entries(tokens)) {
+		if (key === old) nextTokens[fresh] = config;
+		else nextTokens[key] = value;
+	}
+	await saveTokens(env.store, nextTokens);
 	await appendAudit(
 		env.store,
 		"token-rotate",
 		clientIP(req),
 		config.name || old.slice(0, 8),
 	);
-	return jsonResp({ token: fresh, name: config.name, nodes: config.nodes });
+	return jsonResp({
+		token: fresh,
+		...config,
+		resolvedCount: await resolvedCountFor(env, config),
+	});
 }
 
 export async function handleDeleteToken(req, env) {
@@ -245,8 +468,14 @@ export async function handleDeleteToken(req, env) {
 	const tokens = await getTokens(env.store);
 	if (!tokens[t]) return jsonResp({ error: "Token not found" }, 404);
 
+	const removed = tokens[t];
 	delete tokens[t];
 	await saveTokens(env.store, tokens);
-	await appendAudit(env.store, "token-delete", clientIP(req), t.slice(0, 8));
+	await appendAudit(
+		env.store,
+		"token-delete",
+		clientIP(req),
+		removed?.name || t.slice(0, 8),
+	);
 	return jsonResp({ ok: true });
 }

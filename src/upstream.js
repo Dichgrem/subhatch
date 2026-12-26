@@ -38,17 +38,6 @@ async function saveUpstreamNodes(store, hash, nodes) {
 	await store.set(KV_UPSTREAM_PFX + hash, JSON.stringify(nodes));
 }
 
-export async function loadAllUpstreamNodes(store) {
-	const urls = await getUpstreamUrls(store);
-	const all = [];
-	for (const u of urls) {
-		if (!u.hash) continue;
-		const nodes = await getUpstreamNodes(store, u.hash);
-		all.push(...nodes);
-	}
-	return all;
-}
-
 function sourceLabel(url) {
 	try {
 		return new URL(url).host;
@@ -392,27 +381,6 @@ export async function syncUpstreamSources(store, hashes = null, opts = {}) {
 	});
 }
 
-/** Snapshot sync metadata for a single admin sync / add response. */
-export function upstreamPublicEntry(u) {
-	return {
-		name: u.name,
-		url: u.url,
-		hash: u.hash,
-		lastSync: u.lastSync,
-		lastError: u.lastError,
-		lastErrorKind: u.lastErrorKind,
-		lastFormat: u.lastFormat,
-		lastHttpStatus: u.lastHttpStatus,
-		lastErrorAt: u.lastErrorAt,
-		nodeCount: u.nodeCount,
-		protocols: u.protocols,
-		unsupportedProtocols: u.unsupportedProtocols,
-		mihomoSupported: u.mihomoSupported,
-		filteredPseudo: u.filteredPseudo,
-		duplicateCount: u.duplicateCount,
-	};
-}
-
 // ── Handlers ──
 export async function handleGetUpstream(req, env) {
 	const token = getSessionToken(req);
@@ -436,37 +404,43 @@ export async function handleAddUpstream(req, env) {
 	const name = (body.name || "").trim();
 	if (!url) return jsonResp({ error: "url required" }, 400);
 	const hash = (await sha256(url)).slice(0, 16);
-	const urls = await getUpstreamUrls(env.store);
-	if (urls.some((u) => u.hash === hash))
-		return jsonResp({ error: "Duplicate URL" }, 409);
 
-	const entry = {
-		name,
-		url,
-		hash,
-		lastSync: 0,
-		lastError: null,
-		lastErrorKind: null,
-		lastErrorAt: null,
-		lastFormat: null,
-		lastHttpStatus: null,
-		nodeCount: 0,
-		protocols: {},
-		unsupportedProtocols: {},
-		mihomoSupported: 0,
-		filteredPseudo: 0,
-		duplicateCount: 0,
-	};
-	await syncOneUpstream(entry, env.store);
-	urls.push(entry);
-	await saveUpstreamUrls(env.store, urls);
+	const added = await enqueueSync(async () => {
+		const urls = await getUpstreamUrls(env.store);
+		if (urls.some((u) => u.hash === hash)) {
+			return { error: "Duplicate URL", status: 409 };
+		}
+		const entry = {
+			name,
+			url,
+			hash,
+			lastSync: 0,
+			lastError: null,
+			lastErrorKind: null,
+			lastErrorAt: null,
+			lastFormat: null,
+			lastHttpStatus: null,
+			nodeCount: 0,
+			protocols: {},
+			unsupportedProtocols: {},
+			mihomoSupported: 0,
+			filteredPseudo: 0,
+			duplicateCount: 0,
+		};
+		await syncOneUpstream(entry, env.store);
+		urls.push(entry);
+		await saveUpstreamUrls(env.store, urls);
+		return { entry };
+	});
+	if (added.error) return jsonResp({ error: added.error }, added.status);
+
 	await appendAudit(
 		env.store,
 		"upstream-add",
 		clientIP(req),
 		name || sourceLabel(url),
 	);
-	return jsonResp({ entry, ok: true });
+	return jsonResp({ entry: added.entry, ok: true });
 }
 
 export async function handleDeleteUpstream(req, env) {
@@ -476,12 +450,21 @@ export async function handleDeleteUpstream(req, env) {
 	const idx = parseInt(new URL(req.url).searchParams.get("id"), 10);
 	if (!Number.isFinite(idx))
 		return jsonResp({ error: "id query param required" }, 400);
-	const urls = await getUpstreamUrls(env.store);
-	if (idx < 0 || idx >= urls.length)
-		return jsonResp({ error: "Invalid index" }, 400);
-	const removed = urls.splice(idx, 1)[0];
-	if (removed.hash) await saveUpstreamNodes(env.store, removed.hash, []);
-	await saveUpstreamUrls(env.store, urls);
+
+	const removedResult = await enqueueSync(async () => {
+		const urls = await getUpstreamUrls(env.store);
+		if (idx < 0 || idx >= urls.length) {
+			return { error: "Invalid index", status: 400 };
+		}
+		const removed = urls.splice(idx, 1)[0];
+		if (removed.hash) await saveUpstreamNodes(env.store, removed.hash, []);
+		await saveUpstreamUrls(env.store, urls);
+		return { removed };
+	});
+	if (removedResult.error) {
+		return jsonResp({ error: removedResult.error }, removedResult.status);
+	}
+	const removed = removedResult.removed;
 	await appendAudit(
 		env.store,
 		"upstream-delete",
@@ -496,12 +479,29 @@ export async function handleSyncUpstream(req, env) {
 	if (!(await validateSession(env.store, token)))
 		return jsonResp({ error: "Unauthorized" }, 401);
 	const idx = parseInt(new URL(req.url).searchParams.get("id"), 10);
-	const urls = await getUpstreamUrls(env.store);
-	if (Number.isFinite(idx)) {
-		if (idx < 0 || idx >= urls.length)
-			return jsonResp({ error: "Invalid index" }, 400);
-		const r = await syncOneUpstream(urls[idx], env.store);
+
+	const result = await enqueueSync(async () => {
+		const urls = await getUpstreamUrls(env.store);
+		if (Number.isFinite(idx)) {
+			if (idx < 0 || idx >= urls.length) {
+				return { error: "Invalid index", status: 400 };
+			}
+			const r = await syncOneUpstream(urls[idx], env.store);
+			await saveUpstreamUrls(env.store, urls);
+			return { single: r };
+		}
+		const results = [];
+		for (const u of urls) {
+			const r = await syncOneUpstream(u, env.store);
+			results.push({ name: u.name, ...r });
+		}
 		await saveUpstreamUrls(env.store, urls);
+		return { results };
+	});
+	if (result.error) return jsonResp({ error: result.error }, result.status);
+
+	if (result.single) {
+		const r = result.single;
 		await appendAudit(
 			env.store,
 			"upstream-sync",
@@ -510,12 +510,7 @@ export async function handleSyncUpstream(req, env) {
 		);
 		return jsonResp(r);
 	}
-	const results = [];
-	for (const u of urls) {
-		const r = await syncOneUpstream(u, env.store);
-		results.push({ name: u.name, ...r });
-	}
-	await saveUpstreamUrls(env.store, urls);
+	const results = result.results;
 	await appendAudit(
 		env.store,
 		"upstream-sync",

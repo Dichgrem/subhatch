@@ -89,10 +89,6 @@ export function countryInfo(code) {
 	return { code: upper, label: COUNTRY_LABELS[upper], flag: flagFor(upper) };
 }
 
-export function countryLabel(code) {
-	return countryInfo(code).label;
-}
-
 // Alpha-3 codes used by airports. Alpha-2 codes are derived from COUNTRY_LABELS.
 const ALPHA3 = {
 	JPN: "JP",

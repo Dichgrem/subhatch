@@ -397,7 +397,7 @@ async function resolveExportAuth(req, env, logAction) {
 					"upstream-sync",
 					clientIP(req),
 					`${sourceEntry.name || sourceEntry.hash}: ${sr.failed ? "failed" : "ok"}`,
-					"INFO",
+					sr.failed ? "ERROR" : "INFO",
 				);
 			}
 		}
@@ -448,6 +448,16 @@ async function resolveExportAuth(req, env, logAction) {
 		selected = res.nodes;
 	} else {
 		selected = all.filter((n) => scopedNodes.includes(n));
+	}
+
+	if (selected.length === 0) {
+		const msg = tokenConfig
+			? kind === "pool"
+				? "No available nodes for this group"
+				: "No nodes available for this token"
+			: "No nodes available";
+		const headers = { "X-Upstream-Warning": upstreamWarning || msg };
+		return { _err: jsonResp({ error: msg }, 503, headers) };
 	}
 
 	return {

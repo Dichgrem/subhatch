@@ -292,6 +292,27 @@ describe("country grouping and dedicated tokens", () => {
 		await api("/api/upstream/sync?id=0", { method: "POST", token, baseUrl });
 	});
 
+	it("empty pool export returns 503 instead of a DIRECT-only config", async () => {
+		const created = await api("/api/sub-tokens", {
+			method: "POST",
+			token,
+			body: {
+				kind: "pool",
+				name: "EmptyPool",
+				sources: [sourceHash],
+				country: "DE",
+			},
+			baseUrl,
+		});
+		assert.equal(created.status, 200);
+		const res = await fetch(
+			`${baseUrl}/api/export/mihomo/windows?token=${created.data.token}`,
+		);
+		assert.equal(res.status, 503);
+		const body = await res.json();
+		assert.match(body.error, /No available nodes/);
+	});
+
 	it("deleting dedicated token releases node for pool export", async () => {
 		const del = await api(`/api/sub-tokens?token=${dedicatedToken}`, {
 			method: "DELETE", token, baseUrl,

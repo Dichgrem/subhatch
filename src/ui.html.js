@@ -1690,7 +1690,6 @@ async function loadUpstreamInventory() {
   if (!ok) { list.innerHTML = '<div class="field-hint">' + t('inventory.loadFailed') + '</div>'; return; }
   inventoryNodes = data.nodes || [];
   inventoryTotal = data.total || inventoryNodes.length;
-  if (list) list.dataset.hasNodes = hasUpstreamNodes ? '1' : '0';
   renderInventoryList();
 }
 

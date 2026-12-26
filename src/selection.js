@@ -93,23 +93,6 @@ export function findOwnerConflict(tokens, owner, excludeToken = null) {
 	return null;
 }
 
-/** Deduplicate and keep only usable Mihomo nodes, excluding reserved dedicated nodes. */
-export function filterPoolNodes(
-	nodes,
-	{ country = null, occupied = new Map(), sourceHash } = {},
-) {
-	const out = [];
-	for (const uri of nodes || []) {
-		const info = analyzeNode(uri);
-		if (info.pseudo) continue;
-		if (country && info.country.code !== country) continue;
-		if (!isMihomoNodeSupported(uri)) continue;
-		if (occupied.has(nodeKey(sourceHash, info.name))) continue;
-		out.push(uri);
-	}
-	return out;
-}
-
 export async function prepareUpstreamSources(
 	store,
 	hashes,
@@ -277,7 +260,6 @@ async function buildInventory(store) {
 	const nodes = [];
 	const countries = new Map();
 	const unknownNames = [];
-	const duplicateCounts = new Map();
 
 	for (const u of urls) {
 		const sourceNodes = await getUpstreamNodes(store, u.hash);
@@ -346,7 +328,7 @@ async function buildInventory(store) {
 		}
 	}
 
-	return { urls, tokens, nodes, countries, unknownNames, duplicateCounts };
+	return { urls, tokens, nodes, countries, unknownNames };
 }
 
 export async function handleGetCountries(req, env) {

@@ -26,10 +26,10 @@
 | GET    | `/api/sub-url`       | 返回主订阅地址            |
 | PUT    | `/api/sub-token`     | 轮换主订阅 Token          |
 | GET    | `/api/sub-tokens`    | 列出所有 Token（主+分）   |
-| POST   | `/api/sub-tokens`         | 创建分 Token              |
-| POST   | `/api/sub-tokens/rotate` | 轮换分 Token 的值         |
-| PUT    | `/api/sub-tokens`        | 更新分 Token              |
-| DELETE | `/api/sub-tokens`        | 删除分 Token              |
+| POST   | `/api/sub-tokens`         | 创建 Token（本地/pool/dedicated） |
+| POST   | `/api/sub-tokens/rotate` | 轮换 Token 的值           |
+| PUT    | `/api/sub-tokens`        | 更新 Token                |
+| DELETE | `/api/sub-tokens`        | 删除 Token                |
 | GET    | `/api/audit-log`         | 列出审计日志（最多 500 条） |
 | DELETE | `/api/audit-log`         | 清空审计日志               |
 | GET    | `/api/upload-token`      | 查看当前上传 Token         |
@@ -38,53 +38,56 @@
 | POST   | `/api/upstream`          | 添加上游订阅来源                     |
 | DELETE | `/api/upstream`          | 删除上游来源（`?id=`）               |
 | POST   | `/api/upstream/sync`     | 同步上游来源                         |
+| GET    | `/api/countries`          | 国家汇总（空闲/已分配及按来源统计） |
+| GET    | `/api/upstream/nodes`     | 分页节点库存（`source`、`country`、`q`、`status`、`protocol`、`page`、`pageSize`） |
 
-## 分 Token（Scoped Tokens）
+## Token 类型
 
-分 Token 用于向不同人分享不同节点。每个分 Token 包含：
-- `name` — 可选显示名称
-- `nodes` — 该 Token 可访问的节点 URI 列表
+分 Token 存储在 `sub:tokens` 下，`kind` 可省略，缺省按 `nodes` 处理以兼容旧数据：
 
-使用分 Token 访问 `/sub?token=<分Token>` 时，只返回已分配的节点。
+- **`nodes`**（旧式本地白名单）— 使用 `nodes` 数组显式指定本地（env + stored）节点 URI；`/sub` 和配置导出都只使用这些本地节点，不包含上游。
+- **`pool`**（日常分组）— `sources` 为必填的上游 hash 数组，`country` 可选（ISO alpha-2，省略表示全部国家）；动态解析匹配的上游节点，自动过滤伪节点、未识别国家、Mihomo 不支持协议的节点，并排除 dedicated 已占用节点。
+- **`dedicated`**（独占单节点）— 绑定 `sourceHash`、`nodeName`、`country`，并带后台专用 `owner` / `remark`。同一 `(sourceHash, nodeName)` 只能有一个 active dedicated Token，同一 `owner` 也只能有一个 active dedicated Token，冲突返回 `409`。轮换保留分配；删除后释放节点。
 
-**主 Token**（通过 `SUB_TOKEN` 环境变量、`sub:token` KV 键或 `/api/sub-token` 轮换设置）可访问**全部**节点。
+所有类型都可保存可选的 `owner` / `remark`，仅后台可见，不会写入客户导出的 YAML。列表、创建、更新、轮换响应都会返回 `resolvedCount`。
+
+**主 Token**（通过 `SUB_TOKEN` 环境变量、`sub:token` KV 键或 `/api/sub-token` 轮换设置）在 `/sub` 中只访问本地节点；在完整配置导出中可访问本地节点 + 未被 dedicated 占用的上游节点。
 
 ## POST /api/sub-tokens
 
-创建新的分 Token。
+创建 Token，`kind` 默认为 `nodes`。
 
 ```json
-// 请求
-{ "name": "朋友 A", "nodes": ["vless://abc@1.1.1.1:443#Tokyo"] }
-// 响应
-{ "token": "<48位十六进制>", "name": "朋友 A", "nodes": ["vless://abc@1.1.1.1:443#Tokyo"] }
+// 旧式本地节点白名单
+{ "kind": "nodes", "name": "朋友 A", "nodes": ["vless://abc@1.1.1.1:443#Tokyo"] }
+
+// 日常分组（多节点，国家可选）
+{ "kind": "pool", "name": "日常日本", "sources": ["<上游hash>"], "country": "JP", "owner": "运营组", "remark": "日常使用" }
+
+// 独占单节点
+{ "kind": "dedicated", "name": "美术A", "owner": "小王", "remark": "Codex", "sourceHash": "<上游hash>", "nodeName": "🇯🇵 东京-01" }
 ```
+
+dedicated 创建时会校验来源与节点存在、节点名在来源中唯一、国家可识别且协议受 Mihomo 支持。响应包含 `token`、存储字段及 `resolvedCount`。
 
 ## PUT /api/sub-tokens
 
-更新分 Token 的名称和/或节点列表。
-
-```json
-// 请求
-{ "token": "<48位十六进制>", "name": "新名称", "nodes": ["vless://..."] }
-// 响应
-{ "token": "<48位十六进制>", "name": "新名称", "nodes": ["vless://..."] }
-```
+更新 Token 的 `name`、`owner`、`remark` 及类型相关字段：`nodes` 类型更新 `nodes`；`pool` 类型更新 `sources` / `country`。dedicated 不能原地更换绑定节点（需重建 Token），`kind` 不可修改。响应包含 `resolvedCount`。
 
 ## POST /api/sub-tokens/rotate
 
-轮换分 Token — 生成新的随机 Token 值，保留名称和节点配置。
+轮换任意 Token 的值，保留类型、节点分配和元数据；列表顺序保持不变。
 
-```
+```json
 // 请求
 { "token": "<48位十六进制>" }
 // 响应
-{ "token": "<新的48位十六进制>", "name": "朋友 A", "nodes": ["vless://..."] }
+{ "token": "<新的48位十六进制>", "name": "朋友 A", "kind": "nodes", "nodes": ["vless://..."], "resolvedCount": 1 }
 ```
 
 ## DELETE /api/sub-tokens
 
-删除分 Token。Token 通过查询参数传递。
+删除 Token。删除 dedicated Token 会释放其占用的上游节点，后续可重新分配或进入 pool 导出。
 
 ```
 DELETE /api/sub-tokens?token=<48位十六进制>
@@ -110,14 +113,16 @@ DELETE /api/sub-tokens?token=<48位十六进制>
 
 ## GET /sub — 订阅接口
 
-| 参数      | 说明                                               |
-|-----------|----------------------------------------------------|
-| `?token=` | 主 Token → 全部节点，分 Token → 仅分配的节点      |
+| 参数 | 说明 |
+|------|------|
+| `?token=` | 主 Token/公开 → 仅本地 `env` + stored 节点；旧式 `nodes` → 本地白名单；`dedicated` → 绑定的单个上游节点；`pool` → 其 `sources`/`country` 匹配的上游节点 |
+| `?refresh=0` | `dedicated` / `pool` 跳过到期同步，直接使用缓存 |
 
-- 未设置 `SUB_TOKEN` → `/sub` 公开（返回全部节点，无需 token）
-- 已设置 `SUB_TOKEN` → `/sub` 需要 `?token=<主Token>` 获取全部节点，或 `?token=<分Token>` 获取过滤节点
-- 无效 Token 返回 `401`，计入频率限制（与登录共享：每 IP 15 分钟 10 次）
-- 响应：`Content-Type: text/plain`，Base64 编码，每行一个 URI
+- 主 Token/公开 `/sub` **不包含上游聚合节点**；上游节点需通过完整配置导出或 `pool`/`dedicated` Token 使用。
+- `dedicated` / `pool` 的 `/sub` 会触发正常的 60 秒节流上游同步（带同步锁），并排除 dedicated 占用节点。
+- 无匹配节点时 `/sub` 返回空 `200`；配置导出返回 `503`。
+- 无效 Token 返回 `401`，计入频率限制（与登录共享：每 IP 15 分钟 10 次）。
+- 响应头：`Profile-Update-Interval: 24`、`Cache-Control: no-store`，可选 `X-Upstream-Warning`；响应体为 Base64 编码，每行一个 URI。
 
 ## 频率限制
 
@@ -372,10 +377,12 @@ https://your-domain.com/api/export/mihomo/windows?token=<your_sub_token>&preset=
 - `sniffer`：HTTP/TLS/QUIC，开启 `force-dns-mapping` 与 `parse-pure-ip`
 - `dns`：`redir-host` / `fake-ip`，国内域名走 AliDNS，默认 DNS 走策略组（`#PROXY`），规则集经 DIRECT 下载
 - `tun`：`auto-route`、`auto-detect-interface`、`strict-route`、`dns-hijack`、`inet6-address`；windows/kernel 使用 `device: stun`，Android 支持 `include-package` / `exclude-package`
-- `proxies`：节点 URI 转换（VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / TUIC / AnyTLS；Naive 会跳过并记入错误）
-- `proxy-groups`：`PROXY` selector，包含所有节点与 `DIRECT`
-- `rules`：私网 IPv4/IPv6 直连 → 结构性 UDP 兜底 `AND,((NETWORK,UDP),(NOT,((RULE-SET,geoip-cn)))),PROXY` → CN 分流规则 → `MATCH,PROXY`
+- `proxies`：节点 URI 转换（VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / TUIC / AnyTLS；Naive 会跳过并记入错误）。dedicated Token 只导出一个节点并改名为 `ARTIST-EXIT`
+- `proxy-groups`：普通/pool 导出使用 `PROXY` selector 包含所有节点与 `DIRECT`；dedicated Token 的 `PROXY` 只包含 `ARTIST-EXIT`（没有 `DIRECT` 选项）
+- `rules`：私网 IPv4/IPv6 直连 → OpenAI/ChatGPT 域名显式走 `PROXY` → 结构性 UDP 兜底 `AND,((NETWORK,UDP),(NOT,((RULE-SET,geoip-cn)))),PROXY` → CN 分流规则 → `MATCH,PROXY`
 - `rule-providers`：`MetaCubeX/meta-rules-dat` 的 MRS（`geosite-cn`、`geoip-cn`，realip 额外包含 `geosite-geolocation-!cn`）
+- 响应头：`Cache-Control: no-store`、`Profile-Update-Interval: 24`，可选 `X-Upstream-Warning`
+- 选中节点数为 0（空 pool 或 dedicated 节点缺失）时返回 `503` 错误，不再生成仅含 `DIRECT` 的配置
 
 ## 审计日志
 
@@ -410,10 +417,10 @@ https://your-domain.com/api/export/mihomo/windows?token=<your_sub_token>&preset=
 | `logout` | INFO | — | 登出 |
 | `sub` | INFO | `N nodes` | 订阅被访问 |
 | `nodes-save` | INFO | `N nodes` | 通过 UI 更新节点 |
-| `token-create` | INFO | Token 名称 | 创建分 Token |
-| `token-update` | INFO | Token 前缀 | 修改分 Token |
+| `token-create` | INFO | 名称或 `kind:country:name` | 创建 Token |
+| `token-update` | INFO | Token 前缀 | 修改 Token |
 | `token-rotate` | INFO | Token 名称/前缀 | 轮换 Token |
-| `token-delete` | INFO | Token 前缀 | 删除分 Token |
+| `token-delete` | INFO | Token 名称/前缀 | 删除 Token |
 | `export-momo` | INFO | `N nodes` | 导出 Momo 配置 |
 | `export-kernel` | INFO | `N nodes` | 导出 Kernel 配置 |
 | `export-windows` | INFO | `N nodes` | 导出 Windows 配置 |
@@ -439,17 +446,26 @@ https://your-domain.com/api/export/mihomo/windows?token=<your_sub_token>&preset=
 
 ## 上游订阅
 
-将外部订阅 URL 导入 subhatch，在 momo/kernel 导出中使用。上游节点合并到 `GLOBAL` selector 中（和存储节点一起），但分 Token 不可见（仅主 Token 可用）。
+将外部订阅 URL 导入 subhatch。上游节点会合并到主 Token/会话导出中（排除 dedicated 占用节点），并可供 `pool`/`dedicated` Token 使用；旧式本地 `nodes` Token 仍只看到本地节点。
+
+支持的订阅内容：明文 URI 列表、标准/base64url base64 编码的 URI 列表。Clash/Mihomo YAML、sing-box JSON、Clash JSON、HTML 页面和 HTTP 错误会被识别并写入 `lastFormat` / `lastErrorKind` / `lastError`，不会清空上次成功缓存。伪节点（剩余流量/到期等）会被过滤，重复 URI 去重，同步时记录协议统计和不支持协议；同一进程内的同步任务串行执行，同一来源有 60 秒最小同步间隔。
 
 ### GET /api/upstream
 
-列出所有上游来源及同步状态。需会话认证。
+列出所有上游来源及同步元数据。需会话认证。
 
 **返回：**
 ```json
 {
   "urls": [
-    { "name": "机场A", "url": "https://...", "hash": "a1b2", "lastSync": 1700000000000, "lastError": null, "nodeCount": 12 }
+    {
+      "name": "机场A", "url": "https://...", "hash": "a1b2",
+      "lastSync": 1700000000000, "lastError": null, "lastErrorKind": null,
+      "lastFormat": "base64-uri", "lastHttpStatus": 200,
+      "nodeCount": 28, "protocols": { "vless": 28 },
+      "unsupportedProtocols": {}, "mihomoSupported": 28,
+      "filteredPseudo": 3, "duplicateCount": 0
+    }
   ]
 }
 ```
@@ -480,14 +496,16 @@ https://your-domain.com/api/export/mihomo/windows?token=<your_sub_token>&preset=
 **返回（全部）：** `{ "results": [{ "name": "...", "ok": true, "count": 12 }, ...] }`
 
 **行为：**
-- 拉取 URL，先尝试 base64 解码，失败则按纯文本处理
-- 仅保留合法节点 URI（`vless://`、`vmess://` 等）
-- 每次同步全量替换，非追加
-- 同步失败时保留上次成功的缓存
+- 拉取 URL（仅 http/https，拦截字面量私网 IP），识别明文/base64/base64url URI 列表，并对不支持的格式/HTTP 错误给出明确原因
+- 过滤伪节点、去除重复 URI、记录协议统计和不支持协议
+- 每次同步全量替换，非追加；成功更新 `lastSync`，失败保留上次成功缓存和错误元数据
+- 添加/删除/手动同步也走与客户端触发的同步相同的进程内同步锁
 
 ### 导出时刷新
 
 `/api/export/*` 请求时默认同步上游来源（momo、kernel、windows、android、mihomo，新鲜度优先设计），同一来源**60 秒最小同步间隔**（防止并发请求重复拉取）。加 `?refresh=0` 可完全跳过同步。
+
+`GET /api/countries` 返回国家总数、空闲/已分配数量、按来源 `bySource` 统计和 `unknown`。`GET /api/upstream/nodes` 返回节点库存项（`sourceHash`、`sourceName`、`nodeName`、`country`、`protocol`、`mihomoSupported`、`duplicateName`、`eligible`、`reason`、`status`、`assignedTo`），支持 `source`、`country`、`q`、`status`、`protocol`、`page`、`pageSize` 过滤。
 
 完整配置导出端点（`/api/export/kernel|windows|android|momo` 及 `/api/export/mihomo/{kernel,windows,android}`）支持 `source=<hash>` 参数，只导出指定上游来源的节点。`source` 仅允许主 Token（或管理员会话）使用，scoped token 会返回 `403`。带 `source` 时每次请求都会刷新该来源（不受 60 秒间隔限制），除非显式传入 `refresh=0`；同步失败时返回上次缓存节点并带 `X-Upstream-Warning` 头。
 

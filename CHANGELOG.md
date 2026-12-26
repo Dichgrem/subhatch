@@ -4,6 +4,39 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [5.6.0] - 2026-12-26
+
+### Added
+- Upstream subscription format detection: plain URI lists, base64/base64url URI lists, plus structured clear errors for Clash/Mihomo YAML, sing-box JSON, Clash JSON, HTML error pages and HTTP failures
+- Upstream sync metadata (`lastFormat`, `lastErrorKind`, `lastHttpStatus`, protocol counts, unsupported protocols, filtered pseudo-node count) surfaced in the API and UI
+- Country classification module (`src/country.js`) using flag emoji, ISO alpha-2/alpha-3 codes and Chinese/English country/city aliases; unidentified nodes are marked `未识别` and are not assignable
+- `pool` tokens: relaxed multi-node groups over selected upstream sources and optional country, with dedicated-node reservations excluded
+- `dedicated` tokens: exclusive single upstream node per token, `owner` / `remark` admin-only metadata, one active dedicated token per owner, 409 on node/owner conflicts, rotation preserving slot and order, delete releasing the node
+- Node inventory APIs `GET /api/countries` and `GET /api/upstream/nodes` with source/country/status/search filters and pagination
+- Admin UI: searchable Config group picker, custom dropdowns, token search/type filters, owner/remark display, dedicated/pool/local create/edit modals, country summary and node inventory allocation list
+- Dedicated Mihomo export: single assigned node, stable `ARTIST-EXIT` proxy name, selector without other nodes or `DIRECT` option, explicit OpenAI/ChatGPT domain rules, `Profile-Update-Interval` and `Cache-Control: no-store` headers
+- Empty-config guard: exports with zero selected nodes return `503` instead of a `DIRECT`-only configuration
+- New tests for country detection, upstream format detection, UTF-8 VMess/URI names and dedicated/pool token APIs
+
+### Changed
+- Upstream sync now serializes admin add/delete/sync operations through the same in-process sync lock as client-triggered syncs
+- Token rotation preserves list order; token create/update/rotate/list responses include `resolvedCount`
+- Upstream entries and UI display protocol distribution inline with node count, sync time, format and Mihomo compatibility
+- Manual/local subscription hint now clearly states it only contains local nodes (not aggregate sources)
+- Local-node tokens no longer show a Config URL button; config export stays in the Config tab for all token types
+- Config export dropdowns use custom searchable/dropdown controls instead of native `<select>` elements
+
+### Fixed
+- UTF-8 decoding for upstream base64 subscriptions and VMess `ps` names (Chinese/emoji node names no longer garble)
+- Protocol/Mihomo-supported counts now exclude filtered pseudo nodes
+- Rotating a dedicated token no longer changes row ordering or appears to change another group's token; rotating a pool token immediately shows the correct node count instead of `0`
+- Empty node inventories no longer render duplicate empty messages
+- Source-export sync failures are audited as `ERROR`
+- Duplicate/unknown/unsupported nodes are reported instead of silently disappearing
+
+### Removed
+- Unused helper functions and dead inventory state left over from earlier prototypes
+
 ## [5.5.2] - 2026-12-20
 
 ### Added

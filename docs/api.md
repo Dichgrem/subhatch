@@ -26,10 +26,10 @@ Most `/api/*` endpoints require a valid session token. Exceptions: `/api/login` 
 | GET    | `/api/sub-url`      | Returns the primary subscription URL |
 | PUT    | `/api/sub-token`    | Rotate the primary subscription token|
 | GET    | `/api/sub-tokens`   | List all tokens (primary + scoped)   |
-| POST   | `/api/sub-tokens`         | Create a scoped token               |
-| POST   | `/api/sub-tokens/rotate` | Rotate a scoped token's value      |
-| PUT    | `/api/sub-tokens`        | Update a scoped token              |
-| DELETE | `/api/sub-tokens`        | Delete a scoped token              |
+| POST   | `/api/sub-tokens`         | Create a token (local/pool/dedicated) |
+| POST   | `/api/sub-tokens/rotate` | Rotate a token's value              |
+| PUT    | `/api/sub-tokens`        | Update a token                      |
+| DELETE | `/api/sub-tokens`        | Delete a token                      |
 | GET    | `/api/audit-log`         | List audit log entries (500 max)   |
 | DELETE | `/api/audit-log`         | Clear all audit log entries       |
 | GET    | `/api/upload-token`      | View current upload token          |
@@ -38,16 +38,20 @@ Most `/api/*` endpoints require a valid session token. Exceptions: `/api/login` 
 | POST   | `/api/upstream`          | Add upstream subscription source   |
 | DELETE | `/api/upstream`          | Remove upstream source (`?id=`)    |
 | POST   | `/api/upstream/sync`     | Sync upstream source(s)            |
+| GET    | `/api/countries`          | Country summary with free/assigned counts and per-source counts |
+| GET    | `/api/upstream/nodes`     | Paginated upstream node inventory (`source`, `country`, `q`, `status`, `protocol`, `page`, `pageSize`) |
 
-## Scoped tokens
+## Token kinds
 
-Scoped tokens allow sharing specific nodes with different people. Each scoped token has:
-- `name` — optional display name
-- `nodes` — array of node URIs this token can access
+Sub-tokens live under `sub:tokens`; `kind` is optional and defaults to `nodes` for backwards compatibility:
 
-When a scoped token is used with `/sub?token=<scoped>`, only the assigned nodes are returned.
+- **`nodes`** (legacy) — explicit whitelist of local (`env` + stored) node URIs in `nodes`. Used by `/sub` and config exports; upstream nodes are never included.
+- **`pool`** — relaxed daily group: `sources` (required array of upstream hashes), optional `country` (ISO alpha-2; omitted = all countries). Dynamically resolves matching upstream nodes, filters pseudo/unsupported/unknown-country nodes and excludes nodes reserved by dedicated tokens.
+- **`dedicated`** — exclusive single upstream node: `sourceHash`, `nodeName`, `country` plus admin-only `owner` and `remark`. Only one active dedicated token may own a given `(sourceHash, nodeName)`, and one owner may have only one active dedicated token; conflicts return `409`. Rotating preserves the assignment; deleting releases the node.
 
-The **primary** token (set via `SUB_TOKEN` env var, `sub:token` KV key, or rotated via `/api/sub-token`) grants access to **all** nodes.
+All kinds may store optional `owner` / `remark` as admin-only metadata; they are never written into exported YAML. Each token also returns `resolvedCount` in list/create/update/rotate responses.
+
+The **primary** token (set via `SUB_TOKEN` env var, `sub:token` KV key, or rotated via `/api/sub-token`) grants access to all local nodes for `/sub` and all local + non-reserved upstream nodes for full config exports.
 
 ## Upload endpoint (token auth)
 
@@ -68,40 +72,39 @@ The **primary** token (set via `SUB_TOKEN` env var, `sub:token` KV key, or rotat
 
 ## POST /api/sub-tokens
 
-Create a new scoped token.
+Create a token. `kind` defaults to `nodes`.
 
 ```json
-// Request
-{ "name": "Friend A", "nodes": ["vless://abc@1.1.1.1:443#Tokyo"] }
-// Response
-{ "token": "<48-char-hex>", "name": "Friend A", "nodes": ["vless://abc@1.1.1.1:443#Tokyo"] }
+// Legacy local node whitelist
+{ "kind": "nodes", "name": "Friend A", "nodes": ["vless://abc@1.1.1.1:443#Tokyo"] }
+
+// Daily pool group (multi-node, country optional)
+{ "kind": "pool", "name": "Daily JP", "sources": ["<upstream-hash>"], "country": "JP", "owner": "Ops", "remark": "daily" }
+
+// Exclusive single upstream node
+{ "kind": "dedicated", "name": "Artist A", "owner": "Alice", "remark": "Codex", "sourceHash": "<upstream-hash>", "nodeName": "🇯🇵 Tokyo-01" }
 ```
+
+Dedicated creation validates that the source and node exist, the node name is unique in the source, the country is known and the protocol is supported by Mihomo. Responses include `token`, the stored fields and `resolvedCount`.
 
 ## PUT /api/sub-tokens
 
-Update a scoped token's name and/or node list.
-
-```json
-// Request
-{ "token": "<48-char-hex>", "name": "New Name", "nodes": ["vless://..."] }
-// Response
-{ "token": "<48-char-hex>", "name": "New Name", "nodes": ["vless://..."] }
-```
+Update a token's `name`, `owner`, `remark` and kind-specific fields: `nodes` for `nodes`, `sources`/`country` for `pool`. Dedicated node assignment cannot be changed in place; recreate the token to move it. `kind` cannot be changed. Responses include `resolvedCount`.
 
 ## POST /api/sub-tokens/rotate
 
-Rotate a scoped token — generates a new random token value while preserving name and node assignments.
+Rotate any token — generates a new value while preserving its kind, assignment and metadata; token ordering is preserved.
 
 ```json
 // Request
 { "token": "<48-char-hex>" }
 // Response
-{ "token": "<new-48-char-hex>", "name": "Friend A", "nodes": ["vless://..."] }
+{ "token": "<new-48-char-hex>", "name": "Friend A", "kind": "nodes", "nodes": ["vless://..."], "resolvedCount": 1 }
 ```
 
 ## DELETE /api/sub-tokens
 
-Delete a scoped token. Token passed as query parameter.
+Delete a token. Deleting a `dedicated` token releases its upstream node for future allocation/pool export.
 
 ```
 DELETE /api/sub-tokens?token=<48-char-hex>
@@ -110,14 +113,16 @@ DELETE /api/sub-tokens?token=<48-char-hex>
 
 ## GET /sub — Subscription endpoint
 
-| Parameter | Description                              |
-|-----------|------------------------------------------|
-| `?token=` | Primary token → all nodes, scoped token → assigned nodes |
+| Parameter | Description |
+|-----------|-------------|
+| `?token=` | Primary/public → local `env` + stored nodes only; legacy `nodes` token → its local whitelist; `dedicated` → the assigned upstream node; `pool` → matching upstream nodes from its `sources`/`country` |
+| `?refresh=0` | For `dedicated`/`pool`, skip due upstream sync and use cached nodes |
 
-- No `SUB_TOKEN` set → `/sub` is public (all nodes, no token needed)
-- `SUB_TOKEN` set → `/sub` requires `?token=<primary>` for all nodes, or `?token=<scoped>` for filtered
-- Invalid tokens return `401` and are rate-limited (shared with login brute-force: 10 attempts / 15 min per IP)
-- Response: `Content-Type: text/plain`, Base64-encoded, one URI per line
+- Primary/public `/sub` does **not** include upstream aggregate sources; use full config export or a `pool`/`dedicated` token for upstream nodes.
+- `dedicated`/`pool` `/sub` requests trigger the normal 60s-throttled upstream sync (with sync lock) and exclude dedicated-reserved nodes.
+- If no nodes match, `/sub` returns empty `200`; config exports return `503` instead.
+- Invalid tokens return `401` and are rate-limited (shared with login brute-force: 10 attempts / 15 min per IP).
+- Response headers: `Profile-Update-Interval: 24`, `Cache-Control: no-store`, optional `X-Upstream-Warning`; body is Base64-encoded, one URI per line.
 
 ## Rate limiting
 
@@ -385,10 +390,12 @@ Raw YAML (`Content-Type: text/yaml; charset=utf-8`). The generated config includ
 - `sniffer`: HTTP/TLS/QUIC with `force-dns-mapping` and `parse-pure-ip`
 - `dns`: `redir-host` / `fake-ip`, AliDNS for CN domains, default DNS through the selector group (`#PROXY`), remote MRS rule providers via DIRECT
 - `tun`: `auto-route`, `auto-detect-interface`, `strict-route`, `dns-hijack`, `inet6-address`; `device: stun` on windows/kernel, `include-package`/`exclude-package` on Android
-- `proxies`: converted node URIs (VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / TUIC / AnyTLS; Naive is skipped with an error)
-- `proxy-groups`: `PROXY` selector containing all nodes + `DIRECT`
-- `rules`: private IPv4/IPv6 CIDRs direct → structural UDP guard `AND,((NETWORK,UDP),(NOT,((RULE-SET,geoip-cn)))),PROXY` → CN split rules → `MATCH,PROXY`
+- `proxies`: converted node URIs (VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / TUIC / AnyTLS; Naive is skipped with an error). Dedicated tokens export one proxy renamed to `ARTIST-EXIT`
+- `proxy-groups`: standard/pool exports use `PROXY` selector with all nodes + `DIRECT`; dedicated tokens use `PROXY` with only `ARTIST-EXIT` (no `DIRECT` option)
+- `rules`: private IPv4/IPv6 CIDRs direct → explicit OpenAI/ChatGPT domains via `PROXY` → structural UDP guard `AND,((NETWORK,UDP),(NOT,((RULE-SET,geoip-cn)))),PROXY` → CN split rules → `MATCH,PROXY`
 - `rule-providers`: `MetaCubeX/meta-rules-dat` MRS (`geosite-cn`, `geoip-cn`, and `geosite-geolocation-!cn` for realip presets)
+- Response headers: `Cache-Control: no-store`, `Profile-Update-Interval: 24`, optional `X-Upstream-Warning`
+- If the selected node list is empty (including an empty pool or a missing dedicated node), the endpoint returns `503` with an error instead of a `DIRECT`-only config
 
 ## Audit log
 
@@ -423,10 +430,10 @@ Returns recent audit entries (newest first, max 500).
 | `logout` | INFO | — | Session logout |
 | `sub` | INFO | `N nodes` | Subscription accessed |
 | `nodes-save` | INFO | `N nodes` | Nodes updated via UI |
-| `token-create` | INFO | token name | Scoped token created |
-| `token-update` | INFO | token prefix | Scoped token modified |
+| `token-create` | INFO | name or `kind:country:name` | Token created |
+| `token-update` | INFO | token prefix | Token modified |
 | `token-rotate` | INFO | token name / prefix | Token rotated |
-| `token-delete` | INFO | token prefix | Scoped token deleted |
+| `token-delete` | INFO | token name/prefix | Token deleted |
 | `export-momo` | INFO | `N nodes` | Momo config exported |
 | `export-kernel` | INFO | `N nodes` | Kernel config exported |
 | `export-windows` | INFO | `N nodes` | Windows config exported |
@@ -452,17 +459,26 @@ Audit log is stored under the `audit:log` KV key as a JSON array. Entries are ca
 
 ## Upstream subscriptions
 
-Imports external subscription URLs into subhatch for use in momo/kernel exports. Upstream nodes are merged into the `GLOBAL` selector alongside stored nodes, but are NOT visible to scoped tokens (primary token only).
+Imports external subscription URLs into subhatch. Upstream nodes are merged into primary/session exports (excluding dedicated-reserved nodes) and can be used by `pool`/`dedicated` tokens; legacy local `nodes` tokens still only see local nodes.
+
+Supported subscription bodies: plain URI lists and standard/base64url base64-encoded URI lists. Clash/Mihomo YAML, sing-box JSON, Clash JSON, HTML pages and HTTP errors are detected and reported clearly in `lastFormat` / `lastErrorKind` / `lastError` without clearing the last-good cache. Pseudo nodes (remaining traffic/expiry/etc.) are filtered, duplicate URIs are deduped, protocol counts/unsupported protocols are recorded, and sync operations are serialized per process with a 60s per-source throttle.
 
 ### GET /api/upstream
 
-List all upstream sources with sync status. Session auth.
+List all upstream sources with sync metadata. Session auth.
 
 **Response:**
 ```json
 {
   "urls": [
-    { "name": "Airport A", "url": "https://...", "hash": "a1b2", "lastSync": 1700000000000, "lastError": null, "nodeCount": 12 }
+    {
+      "name": "Airport A", "url": "https://...", "hash": "a1b2",
+      "lastSync": 1700000000000, "lastError": null, "lastErrorKind": null,
+      "lastFormat": "base64-uri", "lastHttpStatus": 200,
+      "nodeCount": 28, "protocols": { "vless": 28 },
+      "unsupportedProtocols": {}, "mihomoSupported": 28,
+      "filteredPseudo": 3, "duplicateCount": 0
+    }
   ]
 }
 ```
@@ -493,14 +509,16 @@ Pull and refresh node cache for one or all upstream sources. Session auth.
 **Response (all):** `{ "results": [{ "name": "...", "ok": true, "count": 12 }, ...] }`
 
 **Behavior:**
-- Fetches the URL, tries base64 decode first, falls back to plain text
-- Filters to valid node URIs only (`vless://`, `vmess://`, etc.)
-- Full replacement each sync (not append)
-- Failed syncs retain the last-known-good cache
+- Fetches the URL (http/https only, private literal IPs blocked), detects plain/base64/base64url URI lists and reports unsupported formats/HTTP errors
+- Filters pseudo nodes, dedupes exact URIs, reports protocol counts and unsupported protocols
+- Full replacement each sync (not append); success updates `lastSync`, failure keeps the last-good cache and sync metadata
+- Admin add/delete/sync operations share the in-process sync lock with client-triggered syncs
 
 ### Refresh on export
 
 Upstream sources are synced on `/api/export/*` requests (momo, kernel, windows, android, mihomo — freshness-first design), with a **60s minimum interval** between syncs of the same source to avoid duplicate concurrent fetches. Add `?refresh=0` to skip the sync entirely.
+
+`GET /api/countries` returns country totals with `free`/`assigned` counts and per-source `bySource` counts plus `unknown`. `GET /api/upstream/nodes` returns inventory items (`sourceHash`, `sourceName`, `nodeName`, `country`, `protocol`, `mihomoSupported`, `duplicateName`, `eligible`, `reason`, `status`, `assignedTo`) with `source`, `country`, `q`, `status`, `protocol`, `page`, `pageSize` filters.
 
 Pass `source=<hash>` to any full-config export endpoint (`/api/export/kernel|windows|android|momo` or `/api/export/mihomo/{kernel,windows,android}`) to export **only that upstream source's nodes**. `source` requires the primary token (or an admin session); a scoped token returns `403`. When `source` is present, that source is refreshed on **every** request (bypassing the 60s interval) unless `refresh=0` is given. On sync failure the previous cached nodes are served with an `X-Upstream-Warning` header.
 

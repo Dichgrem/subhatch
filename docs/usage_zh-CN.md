@@ -19,14 +19,14 @@
 | 顶栏 | 品牌 + 版本，以及图标操作：语言（CN/EN）、主题、隐藏、退出、GitHub |
 | 标签栏 | 订阅 · 客户端 · 节点 · Token · 上游 · 上传 · 日志 —— 当前项高亮显示 |
 | 订阅 | 订阅链接、轮换 / 复制 / 二维码 |
-| 客户端 | Mihomo YAML / sing-box JSON 完整配置导出（Windows / Android / Linux / OpenWrt-momo；Mihomo：Windows / Android / Linux） |
-| 节点 | 节点增删改查 + 导出 JSON（导航栏带数量徽标） |
-| Token | 主 Token + 分 Token 管理（导航栏带数量徽标） |
-| 上游 | 外部订阅来源管理 |
-| 上传 | 节点推送 API 地址和 Token |
+| 配置 | Mihomo YAML / sing-box JSON 完整配置导出（Windows / Android / Linux / OpenWrt-momo；Mihomo：Windows / Android / Linux） |
+| 节点 | 本地节点增删改查 + 导出 JSON（导航栏带数量徽标） |
+| 分组 | Token 管理：本地分 Token、日常 `pool`、独占 `dedicated`（导航栏带数量徽标） |
+| 聚合 | 上游订阅来源、国家分组、节点库存与分配 |
+| 接收 | 节点推送 API 地址和 Token |
 | 日志 | 操作审计记录 |
 
-**Client** 标签页的分组下拉可选择「全部」、某个分组，或某个聚合机场；选择机场时只导出该机场的节点，且客户端每次刷新该 URL 都会真正同步该上游（加 `&refresh=0` 可跳过同步使用缓存）。
+**配置** 标签页的可搜索分组选择器可选择「全部」（本地节点 + 未被独占占用的上游节点）、某个 Token 分组（本地/日常 pool/独占 dedicated），或某个聚合机场；选择机场时只导出该机场的节点，且客户端每次刷新该 URL 都会真正同步该上游（加 `&refresh=0` 可跳过同步使用缓存）。配置链接只能在这里导出，分组列表中不再提供配置链接按钮。
 
 标签使用 hash 路由（`#subscription`、`#client`、`#nodes`、`#tokens`、`#upstream`、`#upload`、`#log`），刷新或分享链接会直接打开对应面板；标签栏获得焦点时可用方向键切换。
 
@@ -56,7 +56,7 @@ Web 界面支持 English 与 中文。点击顶栏（或登录卡片）的 **CN 
 - ⎘ **复制** — 复制订阅地址到剪贴板
 - ▦ **二维码** — 弹出二维码，手机扫码导入
 
-将链接填入客户端（FlClash、Clash verge rev、Clash Meta 等）的订阅地址栏即可获取节点。
+此订阅链接只包含本地节点（env + stored），不包含聚合来源。可填入 FlClash / Clash Verge Rev / Clash Meta 等客户端；上游/独占/日常分组请使用「配置」页导出链接。
 
 ### Hide 截图模式
 
@@ -200,8 +200,11 @@ https://your-domain.com/api/export/mihomo/windows?token=<sub_token>&preset=ipv4o
 
 - DNS（`redir-host` / `fake-ip`）、TUN（IPv4 + IPv6 接管）、`force-dns-mapping` / `parse-pure-ip` 嗅探
 - 远程 MRS 规则集（`geosite-cn`、`geoip-cn`，realip 额外包含 `geosite-geolocation-!cn`）
+- `openai.com`、`chatgpt.com`、`oaistatic.com`、`oaiusercontent.com` 等相关域名显式走 `PROXY`
 - 域名直连规则之前的结构性 UDP 防泄露兜底（非国内 IP 的 UDP 统一走策略组）
-- `PROXY` selector 组，包含所有节点与 `DIRECT`（Mihomo 内置保留 `GLOBAL`）
+- 普通/日常分组导出：`PROXY` selector 包含所有节点与 `DIRECT`（Mihomo 内置保留 `GLOBAL`）
+- 独占 Token 导出：仅包含绑定的单个节点，代理名固定为 `ARTIST-EXIT`，selector 只有该节点、没有 `DIRECT` 选项，避免客户端切换到其他 IP
+- 响应头包含 `Profile-Update-Interval: 24`、`Cache-Control: no-store`；无可用节点时返回 `503`，不会生成仅含 `DIRECT` 的配置
 
 ## Node Upload
 
@@ -246,9 +249,7 @@ curl -X POST "https://你的域名/api/upload?token=<upload_token>" \
 
 ### 为什么要用
 
-你有另一个机场订阅链接，想在 subhatch 的 Momo / Kernel 导出中也包含那些节点。添加为上游来源后，每次导出配置时会自动拉取上游节点并合并到 `GLOBAL` selector 中。
-
-上游节点对分 Token 不可见，只有主 Token（momo / kernel 导出）能看到。
+将外部机场作为聚合来源导入。节点可按国家识别、在节点库存中查看分配，并供日常 `pool` Token、独占 `dedicated` Token 或主 Token 完整配置导出使用。上游节点不会进入订阅页的主 `/sub` 本地订阅链接。
 
 ### 添加来源
 
@@ -258,11 +259,11 @@ curl -X POST "https://你的域名/api/upload?token=<upload_token>" \
 2. 输入名称（可选，不填会从 URL 中提取）
 3. 首次添加时自动同步一次
 
-支持 base64 和纯文本格式。
+支持明文 URI 列表和 base64/base64url URI 列表。Clash/Mihomo YAML、sing-box JSON、HTML 页面和 HTTP 错误会被识别并给出明确报错，不进行解析。节点名无法识别国家的节点会标为「未识别」，不能分配给独占/指定国家 Token。
 
 ### 管理来源
 
-每个来源显示：名称、URL、上次同步时间、节点数 / 错误信息。
+每个来源显示：名称、URL、上次同步时间、节点数、识别格式、Mihomo 支持数、协议分布、不支持协议统计与错误状态。同步失败时保留上次成功缓存的节点。
 
 | 按钮 | 作用 |
 |------|------|
@@ -270,42 +271,61 @@ curl -X POST "https://你的域名/api/upload?token=<upload_token>" \
 | **Sync All** | 同步全部来源 |
 | ✕ | 删除来源及其缓存节点 |
 
+来源列表下方为 **节点库存与分配**：
+
+- 可按来源、国家、空闲/已分配状态筛选，或搜索节点/来源/用户
+- 国家标签显示空闲/总数（以及「未识别」数量）
+- 每个节点显示国家、来源、协议、是否可分配/原因及分配状态
+- 点击 **分配** 可直接创建预填该节点的独占 Token
+
 ### 同步行为
 
-- 每次同步**全量替换**，不是追加
-- 失败时保留上一次成功的缓存
+- 每次同步**全量替换**，不是追加；会过滤伪节点（剩余流量/到期时间等）、精确 URI 去重并记录协议统计
+- 失败时保留上一次成功缓存和错误元数据；后续导出继续使用缓存并带 `X-Upstream-Warning`
+- 同步任务在进程内串行执行（同步锁），同一来源 60 秒最小间隔；管理端添加/删除/同步也走同一同步锁
 - 同步结果写入审计日志（`upstream-sync`），级别：成功 → INFO，失败 → ERROR
-- Momo / Kernel 导出**默认自动同步**上游（每来源 60 秒最小间隔；加 `?refresh=0` 跳过）
-- 在 Client 分组下拉中选中某个机场会带 `&source=<hash>`：该来源每次客户端刷新都会同步（不受 60 秒限制），且只导出该机场的节点
+- 配置导出及 dedicated/pool 的 `/sub` 默认同步到期上游（60 秒节流；加 `?refresh=0` 跳过）
+- 在配置分组选择器中选中某个机场会带 `&source=<hash>`：该来源每次客户端刷新都会同步（不受 60 秒限制），且只导出该机场的节点
 
 ---
 
-## Access Tokens
+## 分组 / Access Tokens
 
-管理订阅访问 Token。一张卡片显示所有 Token。
+在 **分组** 标签管理订阅访问 Token。Token 分三种类型：
+
+- **本地（`nodes`）** — 旧式本地节点白名单（env/stored 节点 URI）
+- **日常（`pool`）** — 按选中的上游来源和可选国家动态聚合，多节点、可多人共用；自动排除 dedicated 占用的节点
+- **独占（`dedicated`）** — 每个 Token 只绑定一个上游节点，带后台专用 `owner`/`remark`；节点和用户均互斥（冲突返回 409），同一用户只能有一个 active 独占 Token
+
+三种类型都支持 `owner` / `remark`，仅后台可见，不会写入导出的 YAML。
 
 ### 主 Token
 
-主 Token 由 `SUB_TOKEN` 环境变量初始化，可在 UI 中多次轮换。拥有主 Token 即可访问所有节点（env + stored + upstream）。轮换后旧 Token 立即失效。
+由 `SUB_TOKEN` 初始化，可在 UI 轮换。`/sub` 中只包含本地节点；完整配置导出中包含本地节点 + 未被独占占用的上游节点。轮换后旧 Token 立即失效。
 
-### 分 Token（Scoped Tokens）
+### 创建与管理分组
 
-分 Token 用于给不同人分享不同节点。每个分 Token 可限定只能访问指定的节点子集。
+点击 **+ 创建分组** 并选择类型：
 
-操作：
+1. **独占节点** — 选择上游来源与一个空闲可分配节点；必须填写用户；名称/备注可选。节点消失或重名时导出返回 `503`，不会自动换 IP。
+2. **日常分组** — 勾选来源（可多选），国家可选（留空表示全部国家），名称/用户/备注可选。
+3. **本地节点** — 创建本地白名单 Token，再通过节点选择弹窗分配节点。
 
-- **+ Create Token** — 创建新分 Token，输入名称后立即弹出节点分配界面
-- **节点分配** — 勾选节点，确认后该 Token 只能访问选中的节点
-- **改名** — 点 Token 名称直接编辑
-- ⎘ **复制** — 复制该 Token 的订阅 URL
-- ▦ **二维码** — 弹出该 Token 的订阅二维码
-- 🎲 **轮换** — 生成新密钥，旧 Token 失效
-- ✎ **编辑节点** — 重新分配节点
-- ✕ **删除** — 删除 Token
+每行操作：
 
-### Token 的节点池
+- **复制订阅 URL** — 该分组的 `/sub?token=...`
+- **二维码** — 该分组的订阅二维码
+- **轮换** — 生成新密钥，保留节点分配、元数据和列表顺序；日常分组节点数立即更新
+- **编辑** — 独占/日常打开编辑弹窗（名称/用户/备注；日常可改来源/国家），本地打开节点选择器
+- **删除** — 删除 Token；删除独占 Token 会立即释放节点
+- 分组列表中**没有配置链接按钮**，配置导出链接只从 **配置** 标签获取。
 
-分 Token 只能访问 stored nodes + env nodes。上游来源节点不参与分 Token 过滤。
+### 节点变化与失效处理
+
+- 节点名不变但 URI/凭证变化：独占 Token 自动使用同名新节点；日常分组使用更新后的节点
+- 节点改名/消失：独占 Token 导出返回 `503`（不自动替换），日常分组动态剔除
+- 不做 IP 质量/可用性探测，IP 质量交给上游机场。要下线被封 Token：先把备注标记为被封，删除旧 Token 释放节点，再为同一用户创建新的独占 Token 绑定其他空闲节点（旧独占 Token 保留 active 会导致 409）。
+- 无节点时配置导出返回 `503`，不会生成仅含 `DIRECT` 的配置。
 
 ---
 
@@ -319,13 +339,13 @@ curl -X POST "https://你的域名/api/upload?token=<upload_token>" \
 
 ### 批量导入
 
-点 **Bulk Import** 打开弹窗。支持：
+在添加文本框粘贴一条或多条 URI：
 
 - 多行粘贴，每行一个 URI
 - 管道符 `|` 或换行分隔
 - base64 编码的订阅内容（自动检测解码）
 
-点 Import 导入，重复节点自动跳过。
+点 **+ Add** 导入，重复节点自动跳过。
 
 ### 导出 JSON
 
@@ -384,10 +404,10 @@ curl -X POST "https://你的域名/api/upload?token=<upload_token>" \
 | `logout` | INFO | 登出 |
 | `sub` | INFO | 订阅被访问 |
 | `nodes-save` | INFO | 节点更新 |
-| `token-create` | INFO | 创建分 Token |
-| `token-update` | INFO | 修改分 Token |
+| `token-create` | INFO | 创建 Token（本地/pool/dedicated） |
+| `token-update` | INFO | 修改 Token |
 | `token-rotate` | INFO | 轮换 Token |
-| `token-delete` | INFO | 删除分 Token |
+| `token-delete` | INFO | 删除 Token |
 | `export-momo` | INFO | 导出 Momo 配置 |
 | `export-kernel` | INFO | 导出 Kernel 配置 |
 | `export-json` | INFO | 导出 sing-box JSON |

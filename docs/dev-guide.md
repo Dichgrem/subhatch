@@ -32,9 +32,11 @@ just run
 Source modules in `src/`:
 - **`shared.js`** — constants, crypto helpers, auth primitives, KV storage adapters (used by all other modules)
 - **`core.js`** — login/logout, node upload, export endpoints, route dispatch
-- **`upstream.js`** — external subscription sync + CRUD handlers
-- **`tokens.js`** — subscription token + scoped token management
-- **`export.js`** — sing-box JSON outbound converter (per-node URL parsing)
+- **`upstream.js`** — external subscription sync, format detection (URI/base64 vs Clash YAML/sing-box JSON/HTML errors), protocol stats, cached nodes + in-process sync lock
+- **`tokens.js`** — token CRUD and `/sub` for legacy local tokens, exclusive `dedicated` tokens and relaxed `pool` groups
+- **`selection.js`** — shared token selection resolver, dedicated node reservation helpers, country/node inventory handlers
+- **`country.js`** — node display-name extraction and name-based country classification (unknown nodes marked, not assignable)
+- **`export.js`** — sing-box JSON outbound converter (per-node URL parsing) + Mihomo protocol compatibility
 - **`kernel.js`** — HPC/desktop sing-box config.json generator
 - **`windows.js`** — Windows desktop sing-box config.json generator
 - **`android.js`** — Android (SFA) sing-box config.json generator

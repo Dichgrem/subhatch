@@ -1,6 +1,6 @@
 # Testing
 
-164 automated tests using Node.js built-in `node:test` + `node:assert`. Zero dependencies.
+196 automated tests using Node.js built-in `node:test` + `node:assert`. Zero dependencies.
 
 ## Quick Start
 
@@ -24,8 +24,10 @@ test/
 │   ├── shared.test.js        # Crypto, IP filters, parsing (43 tests)
 │   ├── export.test.js        # Protocol parsers
 │   ├── mihomo.test.js        # Mihomo YAML generator
+│   ├── country.test.js       # Country classification, pseudo nodes, UTF-8 node names
+│   ├── upstream-format.test.js # URI/base64/Clash YAML/sing-box JSON/HTML detection
 │   ├── i18n.test.js          # Locale key parity + UI i18n wiring
-│   └── ui.test.js            # Rail tabs, hash routing, theme hooks
+│   └── ui.test.js            # Rail tabs, hash routing, theme hooks, inventory/custom controls
 ├── api/
 │   ├── auth.test.js          # POST /api/login, /api/logout
 │   ├── nodes.test.js         # GET/PUT /api/nodes
@@ -33,6 +35,7 @@ test/
 │   ├── export.test.js        # /api/export/sing-box, /momo, /kernel, /windows, /android, /mihomo, source groups
 │   ├── upload.test.js        # POST /api/upload, /api/upload-token
 │   ├── upstream.test.js      # Upstream CRUD + sync + SSRF guard
+│   ├── dedicated.test.js     # Country inventory, dedicated/pool tokens, exclusivity, exports
 │   └── audit.test.js         # Audit log read/clear
 └── integration/
     └── full.test.js          # 13-step end-to-end flow
@@ -91,6 +94,8 @@ describe("GET /api/example", () => {
 | Shared helpers (crypto, IP filters, parsing, clientIP) | `test/unit/shared.test.js` |
 | Protocol parsers | `test/unit/export.test.js` |
 | Mihomo generator | `test/unit/mihomo.test.js` |
+| Country classification / node names | `test/unit/country.test.js` |
+| Upstream format detection | `test/unit/upstream-format.test.js` |
 | i18n / UI shell | `test/unit/i18n.test.js`, `test/unit/ui.test.js` |
-| Auth, nodes, subscriptions, upload, upstream, audit | `test/api/*.test.js` |
+| Auth, nodes, subscriptions, upload, upstream, audit, dedicated/pool tokens | `test/api/*.test.js` |
 | End-to-end flow | `test/integration/full.test.js` |

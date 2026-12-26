@@ -1,7 +1,7 @@
 import { CSS } from "./css.js";
 import { DEFAULT_LANG, LOCALES } from "./i18n.js";
 
-const VERSION = "5.5.2";
+const VERSION = "5.6.0";
 
 export const HTML_PAGE = /* html */ `<!DOCTYPE html>
 <html lang="en">
@@ -289,8 +289,8 @@ ${CSS}
         <label class="form-field"><span data-i18n="tokenCreate.name">Name</span>
           <input id="new-token-name" class="select" type="text" maxlength="120">
         </label>
-        <label class="form-field"><span data-i18n="tokenCreate.owner">Employee</span>
-          <input id="new-token-owner" class="select" type="text" maxlength="100" placeholder="Employee name" data-i18n-placeholder="tokenCreate.ownerPlaceholder">
+        <label class="form-field"><span data-i18n="tokenCreate.owner">User</span>
+          <input id="new-token-owner" class="select" type="text" maxlength="100" placeholder="User name" data-i18n-placeholder="tokenCreate.ownerPlaceholder">
         </label>
         <label class="form-field"><span data-i18n="tokenCreate.remark">Remark</span>
           <input id="new-token-remark" class="select" type="text" maxlength="500" placeholder="Internal note" data-i18n-placeholder="tokenCreate.remarkPlaceholder">

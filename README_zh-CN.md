@@ -20,12 +20,14 @@
 - **多平台** — Cloudflare Workers、Node.js / Docker（适配内网 IP:端口，无需域名）
 - **Web 管理界面** — 登录管理、节点增删、批量粘贴，支持亮色/暗色主题、中英文切换与移动端自适应
 - **安全管理** — 会话 Token、暴力破解限流（15 分钟内最多 10 次）、SSRF 防护
-- **Token 鉴权订阅** — 订阅地址可设置密钥访问，支持多 Token 分别绑定不同节点
+- **Token 鉴权订阅** — 支持主 Token、本地分 Token、日常 `pool` 多节点分组和独占单节点 `dedicated` Token
+- **国家分组** — 按节点名称识别国家（国旗 / ISO 代码 / 中英文国家及城市别名）；未识别节点单独标记，不可分配
 - **多节点输入** — 粘贴单条或批量 URI（换行/竖线分隔），自动识别 base64 编码的订阅内容
 - **节点二维码与复制** — 每个节点独立生成二维码和复制按钮
-- **上游订阅导入** — 每个聚合机场可作为独立分组导出，客户端刷新该组 URL 会同步最新上游节点
+- **上游订阅导入** — 支持明文/base64 URI 订阅，自动检测格式，对 Clash YAML / sing-box JSON / HTML 给出清晰报错；提供协议统计、伪节点过滤和失败保留缓存
 - **配置导出** — Mihomo YAML 与 sing-box JSON（Windows / Android / Linux），以及 OpenWrt-momo；支持 4 种预设（IPv4/IPv4+6 × RealIP/FakeIP）
-- **分组导出** — Client 导出下拉可按 scoped 分组或单个聚合机场筛选节点（[使用说明](docs/usage_zh-CN.md#mihomo-yaml)）
+- **独占与日常分组导出** — 独占 Token 仅导出一个上游节点，固定节点名、无 `DIRECT` selector，并显式配置 OpenAI 规则；日常 Token 按来源/国家导出多节点（[使用说明](docs/usage_zh-CN.md#mihomo-yaml)）
+- **库存与后台体验** — 可搜索配置组选择器、国家汇总、节点库存占用状态、Token 搜索/筛选，以及仅后台可见的用户/备注信息
 - **节点上传接口** — `POST /api/upload`，自动生成上传令牌
 - **Android 导出选项** — 支持分应用代理（`includePackage` / `excludePackage`）与 `overrideAndroidVpn`
 - **审计日志** — 管理操作彩色记录，包含 IP 地址

@@ -114,4 +114,5 @@ Subhatch 不依赖公网域名或 TLS 证书：
   - Cloudflare Workers 使用 `CF-Connecting-IP`。
 - 同机反向代理（nginx/caddy）：转发 `Host`、`X-Forwarded-Proto`、`X-Forwarded-For`；没有域名时直接用 `IP:端口` 访问也可。
 - `data.json` 包含管理员密码哈希、会话 Token、订阅 Token 和上游 URL。Node.js 适配器会以 `0600` 权限创建；请放在受保护的卷上，不要提交到仓库。
+- 内网 HTTP 部署下，订阅/配置 URL 中的 token 会以明文传输。请限制来源网段、避免反向代理记录 query string、泄露后及时轮换 token，条件允许时加一层自签 TLS 反向代理。UI 响应已带 `Cache-Control: no-store`（包括 HTML）避免缓存旧页面。
 - 上游 SSRF 防护会拦截字面量私网/保留 IP；如果要在内网中使用 `http://192.168.x.x/...` 之类的上游订阅，会被该策略拒绝；请换用可控的外部地址，或在充分评估安全影响后再调整防护。

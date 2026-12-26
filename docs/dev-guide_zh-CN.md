@@ -32,9 +32,11 @@ just run
 `src/` 下的模块：
 - **`shared.js`** — 常量、加密工具、认证基础函数、KV 存储适配器（被所有其他模块引用）
 - **`core.js`** — 登录/登出、节点上传、配置导出、路由分发
-- **`upstream.js`** — 外部订阅同步 + CRUD 处理
-- **`tokens.js`** — 订阅令牌 + 作用域令牌管理
-- **`export.js`** — Sing-box JSON 出站转换器（逐节点 URL 解析）
+- **`upstream.js`** — 外部订阅同步、格式检测（URI/base64 与 Clash YAML/sing-box JSON/HTML 错误区分）、协议统计、缓存与进程内同步锁
+- **`tokens.js`** — Token CRUD 与 `/sub`，支持本地旧式 Token、独占 `dedicated` Token 和日常 `pool` 分组
+- **`selection.js`** — 共享 Token 选择解析、独占节点占用辅助、国家/节点库存处理
+- **`country.js`** — 节点显示名提取与基于名称的国家识别（未识别节点不可分配）
+- **`export.js`** — Sing-box JSON 出站转换器（逐节点 URL 解析）+ Mihomo 协议兼容判断
 - **`kernel.js`** — HPC/桌面 sing-box config.json 生成器
 - **`windows.js`** — Windows 桌面 sing-box config.json 生成器
 - **`android.js`** — Android (SFA) sing-box config.json 生成器

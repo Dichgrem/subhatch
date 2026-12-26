@@ -20,12 +20,14 @@ Supports **VLESS · VMess · Trojan · Shadowsocks · Hysteria2 · TUIC · AnyTL
 - **Multi-platform** — Cloudflare Workers, Node.js / Docker (works on intranet IP:port without a domain)
 - **Web UI** — login, node CRUD, bulk paste, light/dark mode, English/中文 switch, mobile responsive
 - **Secure admin** — session tokens, brute-force rate limiting (10 attempts / 15 min), SSRF protection
-- **Token-gated subscription** — subscription URL with secret token, scoped tokens per node set
+- **Token-gated subscription** — primary token, local scoped tokens, relaxed `pool` groups and exclusive single-node `dedicated` tokens
+- **Country grouping** — upstream nodes classified by node name (flags / ISO codes / Chinese & English aliases); unidentified nodes are marked and cannot be assigned
 - **Multi-node input** — paste one or many URIs (newline/pipe-separated) or base64 subscription
 - **Node QR & copy** — individual QR code and copy button per node row
-- **Upstream import** — subscribe to external URLs; each airport can be exported as its own group, and client refreshes sync that source
+- **Upstream import** — plain/base64 URI subscriptions with format detection and clear errors for Clash YAML / sing-box JSON / HTML; protocol stats, pseudo-node filtering and cached last-known-good nodes
 - **Config export** — Mihomo YAML and sing-box JSON for Windows / Android / Linux, plus OpenWrt-momo; 4 presets (IPv4/IPv4+6 × RealIP/FakeIP)
-- **Group export** — Client export dropdown filters by scoped group or individual aggregated airport sources ([usage](docs/usage.md#mihomo-yaml))
+- **Dedicated & pool export** — dedicated tokens export a single upstream node with a stable name, no `DIRECT` selector and explicit OpenAI rules; pool tokens export matching country/source nodes ([usage](docs/usage.md#mihomo-yaml))
+- **Inventory & admin UX** — searchable config group picker, country summary, node inventory with free/assigned state, token search/filters and admin-only owner/remark metadata
 - **Node upload API** — `POST /api/upload` with auto-generated token
 - **Android export options** — per-app proxy (`includePackage` / `excludePackage`) and `overrideAndroidVpn` for sing-box on Android
 - **Audit log** — color-coded admin operation history with IP

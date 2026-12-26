@@ -1,6 +1,6 @@
 # 测试
 
-164 项自动化测试，使用 Node.js 内置的 `node:test` + `node:assert`。零依赖。
+196 项自动化测试，使用 Node.js 内置的 `node:test` + `node:assert`。零依赖。
 
 ## 快速开始
 
@@ -24,8 +24,10 @@ test/
 │   ├── shared.test.js        # 加密、IP 过滤、解析（43 项）
 │   ├── export.test.js        # 协议解析器
 │   ├── mihomo.test.js        # Mihomo YAML 生成器
+│   ├── country.test.js       # 国家识别、伪节点、UTF-8 节点名
+│   ├── upstream-format.test.js # URI/base64/Clash YAML/sing-box JSON/HTML 格式检测
 │   ├── i18n.test.js          # 语言 key 一致性 + UI i18n 接入
-│   └── ui.test.js            # 导航轨、hash 路由、主题钩子
+│   └── ui.test.js            # 导航轨、hash 路由、主题钩子、库存/自定义控件
 ├── api/
 │   ├── auth.test.js          # POST /api/login, /api/logout
 │   ├── nodes.test.js         # GET/PUT /api/nodes
@@ -33,6 +35,7 @@ test/
 │   ├── export.test.js        # /api/export/sing-box, /momo, /kernel, /windows, /android, /mihomo, source 分组
 │   ├── upload.test.js        # POST /api/upload, /api/upload-token
 │   ├── upstream.test.js      # 上游 CRUD + sync + SSRF 防护
+│   ├── dedicated.test.js     # 国家库存、独占/日常 Token、互斥、导出
 │   └── audit.test.js         # 审计日志读取/清空
 └── integration/
     └── full.test.js          # 13 步端到端流程
@@ -91,6 +94,8 @@ describe("GET /api/example", () => {
 | 共享工具（加密、IP 过滤、解析、clientIP） | `test/unit/shared.test.js` |
 | 协议解析器 | `test/unit/export.test.js` |
 | Mihomo 生成器 | `test/unit/mihomo.test.js` |
+| 国家识别 / 节点名 | `test/unit/country.test.js` |
+| 上游格式检测 | `test/unit/upstream-format.test.js` |
 | i18n / UI 外壳 | `test/unit/i18n.test.js`、`test/unit/ui.test.js` |
-| 登录、节点、订阅、上传、上游、审计 | `test/api/*.test.js` |
+| 登录、节点、订阅、上传、上游、审计、独占/日常 Token | `test/api/*.test.js` |
 | 端到端流程 | `test/integration/full.test.js` |

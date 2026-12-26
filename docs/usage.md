@@ -19,14 +19,14 @@ After login, the app uses a console-style layout: a header with quick actions an
 | Header | Brand + version, and icon actions: language (CN/EN), theme, Hide, Logout, GitHub |
 | Navigation bar | Subscription · Client · Nodes · Tokens · Upstream · Upload · Log — the current tab is highlighted |
 | Subscription | Subscription link, rotate / copy / QR actions |
-| Client | Full config export — Mihomo YAML / sing-box JSON (Windows / Android / Linux / OpenWrt-momo; Mihomo: Windows / Android / Linux) |
-| Nodes | Node CRUD + Export JSON (count badge on the rail) |
-| Tokens | Primary + scoped token management (count badge on the rail) |
-| Upstream | External subscription import |
-| Upload | Node push API URL and token |
+| Config | Full config export — Mihomo YAML / sing-box JSON (Windows / Android / Linux / OpenWrt-momo; Mihomo: Windows / Android / Linux) |
+| Nodes | Local node CRUD + Export JSON (count badge on the rail) |
+| Groups | Token management: local scoped, daily `pool`, exclusive `dedicated` (count badge on the rail) |
+| Aggregate | External subscription sources, country grouping and node inventory/allocation |
+| Receive | Node push API URL and token |
 | Log | Operation audit trail |
 
-In the **Client** tab, use the group dropdown to export only the nodes assigned to a scoped group, or only the nodes of one aggregated upstream source (`All` exports every node). Selecting an airport source exports only that airport's nodes and refreshes that upstream source on every client fetch (unless `&refresh=0` is added).
+In the **Config** tab, use the searchable group picker to export `All` (local nodes + non-reserved upstream nodes), a token group (local/daily pool/exclusive dedicated), or one aggregated upstream source. Selecting an airport source exports only that airport's nodes and refreshes that source on every client fetch (unless `&refresh=0` is added). Config links are only generated here; the Groups list no longer has a Config link button.
 
 Tabs use hash routing (`#subscription`, `#client`, `#nodes`, `#tokens`, `#upstream`, `#upload`, `#log`), so refreshing or sharing a link opens the same panel. Arrow keys move between tabs when the tab bar has focus.
 
@@ -56,7 +56,7 @@ Operations:
 - ⎘ **Copy** — copy subscription URL to clipboard
 - ▦ **QR Code** — show QR code for phone scanning
 
-Paste this URL into your client's subscription field (FlClash, Clash verge rev, Clash Meta, etc.).
+This subscription link includes only local nodes (env + stored) and does not include aggregate upstream sources. Paste it into your client's subscription field (FlClash, Clash Verge Rev, Clash Meta, etc.). For upstream/dedicated/pool configs use the Config tab export URL.
 
 ### Hide Mode
 
@@ -200,8 +200,11 @@ Generated config includes:
 
 - DNS (`redir-host` / `fake-ip`), TUN with IPv4/IPv6 capture, `force-dns-mapping` / `parse-pure-ip` sniffer
 - Remote MRS rule providers (`geosite-cn`, `geoip-cn`, `geosite-geolocation-!cn` for realip)
+- Explicit `openai.com`, `chatgpt.com`, `oaistatic.com`, `oaiusercontent.com` and auth domains routed through `PROXY`
 - Structural UDP leak guard before domain direct rules (all non-CN-IP UDP goes through the proxy group)
-- `PROXY` selector group with all nodes + `DIRECT` (Mihomo reserves `GLOBAL`)
+- Standard/pool exports: `PROXY` selector containing all nodes + `DIRECT` (Mihomo reserves `GLOBAL`)
+- Dedicated token exports: a single assigned node renamed to `ARTIST-EXIT`, selector contains only that node (no `DIRECT` option), so clients cannot switch to another IP
+- Response headers `Profile-Update-Interval: 24`, `Cache-Control: no-store`; if no nodes are available the export returns `503` instead of generating a `DIRECT`-only config
 
 ## Node Upload
 
@@ -246,9 +249,7 @@ Open the **Upstream** tab. Import external subscription URLs as upstream sources
 
 ### Why Use This
 
-You have nodes from another subscription provider and want them included in subhatch's Momo / Kernel exports. Add their subscription URL as an upstream source — each export will automatically pull and merge those nodes into the `GLOBAL` selector.
-
-Upstream nodes are invisible to scoped tokens — only the primary token (or an admin session) can export them. In the Client export dropdown each upstream source can also be selected as its own group; client refreshes of that group URL sync the selected source.
+Add external subscription providers as aggregate sources. Their nodes can be classified by country, displayed in the node inventory, used by relaxed pool tokens or reserved one-per-artist via dedicated tokens, and merged into primary config exports. Upstream nodes are not included in the primary/local subscription link.
 
 ### Adding a Source
 
@@ -258,11 +259,11 @@ Click **+ Add**:
 2. Enter a name (optional; falls back to URL hostname)
 3. Initial sync runs automatically on creation
 
-Supports both base64 and plain text formats.
+Supported formats: plain URI lists and base64/base64url URI lists. Clash/Mihomo YAML, sing-box JSON, HTML pages and HTTP errors are detected and displayed as clear errors; they are not parsed. Airport nodes named without a recognizable country are marked `未识别` and cannot be assigned to dedicated/country tokens.
 
 ### Managing Sources
 
-Each source shows: name, URL, last sync time, node count / error message.
+Each source shows: name, URL, last sync time, node count, detected format, Mihomo-supported count, protocol distribution, unsupported protocol counts and error state. Failed syncs keep the previous cached nodes (shown as cached count).
 
 | Button | Action |
 |--------|--------|
@@ -270,42 +271,61 @@ Each source shows: name, URL, last sync time, node count / error message.
 | **Sync All** | Sync all sources at once |
 | ✕ | Delete source and its cached nodes |
 
+Below the sources is **Node inventory & allocation**:
+
+- Filter by source, country, free/assigned status, or search node/source/owner
+- Country chips show free/total counts (and `未识别` count)
+- Each node shows country, source, protocol, eligibility/reason and assignment status
+- **Assign** creates a dedicated token prefilled with the selected node
+
 ### Sync Behavior
 
-- Each sync **replaces entirely**, not appends
-- Failed syncs retain the previous cache
-- Sync results written to audit log (`upstream-sync`): success → INFO, failure → ERROR
-- Momo / Kernel exports **auto-sync upstream by default** (60s min interval per source; add `?refresh=0` to skip)
-- Selecting an airport source in the Client export group dropdown adds `&source=<hash>`; that source is refreshed on every client fetch (no 60s throttle), and the config contains only that source's nodes
+- Each sync **replaces entirely**, not appends; pseudo nodes (`剩余流量`, `到期时间`, etc.) are filtered, duplicate URIs are deduped, and protocol stats are recorded
+- Failed syncs retain the previous cache and error metadata; subsequent exports serve cached nodes with an `X-Upstream-Warning` header
+- Sync jobs are serialized per process (sync lock) and throttled to a 60s minimum interval per source; admin add/delete/sync operations use the same lock
+- Sync results are written to the audit log (`upstream-sync`): success → INFO, failure → ERROR
+- Config exports and dedicated/pool `/sub` requests auto-sync due sources (60s throttle; add `?refresh=0` to skip)
+- Selecting an airport source in the Config group picker adds `&source=<hash>`; that source is refreshed on every client fetch (no 60s throttle), and the config contains only that source's nodes
 
 ---
 
-## Access Tokens
+## Access Tokens (Groups)
 
-Manage subscription access tokens. One card showing all tokens.
+Manage subscription access tokens in the **Groups** tab. Tokens have three kinds:
+
+- **Local (`nodes`)** — legacy whitelist of local env/stored node URIs
+- **Daily (`pool`)** — dynamic upstream group by selected source(s) and optional country; multiple nodes, shared by multiple clients; excludes nodes reserved by dedicated tokens
+- **Exclusive (`dedicated`)** — one upstream node per token, with admin-only `owner` and `remark`; node and owner are mutually exclusive (409 on conflict), one active dedicated token per owner
+
+Each kind supports `owner` and `remark` (admin-only, never written to exported YAML).
 
 ### Primary Token
 
-Initialized from the `SUB_TOKEN` environment variable. Can be rotated in the UI. Access to all nodes (env + stored + upstream). Rotation invalidates the old token immediately.
+Initialized from `SUB_TOKEN` or rotated in the UI. In `/sub` it exposes local nodes only; in full config exports it includes local + non-reserved upstream nodes. Rotation invalidates the old token immediately.
 
-### Scoped Tokens
+### Creating and Managing Groups
 
-Scoped tokens restrict access to a specific subset of nodes. Share different node sets with different people.
+Click **+ Create Group** and choose:
 
-Operations:
+1. **Dedicated node** — choose upstream source and a free eligible node; `owner` is required; optional name/remark. Node disappears or becomes duplicate → export returns `503`, never auto-switches IP.
+2. **Daily group** — checkbox source(s), optional country (empty = all countries), optional name/owner/remark.
+3. **Local nodes** — creates a local whitelist token; edit nodes via the node selector.
 
-- **+ Create Token** — create a new scoped token, opens node assignment immediately
-- **Assign nodes** — check/uncheck nodes; the token can only access those checked
-- **Rename** — click the token name to edit
-- ⎘ **Copy** — copy the token's subscription URL
-- ▦ **QR Code** — show QR code for this token
-- 🎲 **Rotate** — generate new key; old one invalidates
-- ✎ **Edit nodes** — reassign which nodes this token can access
-- ✕ **Delete** — remove the token
+Operations on each row:
 
-### Token Node Pool
+- **Copy subscription URL** — `/sub?token=...` for that group
+- **QR Code** — subscribe QR
+- **Rotate** — new key, preserves assignment/metadata/order; pool node count update immediately
+- **Edit** — open edit modal for dedicated/pool (name/owner/remark; pool sources/country) or node selector for local
+- **Delete** — remove token; deleting a dedicated token releases its node immediately
+- There is no Config link button in the Groups list; export config URLs only from the **Config** tab.
 
-Scoped tokens can only access stored nodes + env nodes. Upstream source nodes are excluded from scoped token filtering.
+### Node Changes & Failure Handling
+
+- Same node name with updated URI/credentials: dedicated continues using the same name automatically; pool uses updated nodes
+- Node name changed/disappeared: dedicated returns `503` (no auto replacement), pool dynamically drops it
+- No IP quality/availability probing is performed; IP quality is delegated to upstream providers. To retire a blocked token, mark its remark as blocked, delete it to release the node, then create a new dedicated token for another free node (the same owner must not keep an active old dedicated token).
+- Empty exports (no nodes) return `503` instead of a `DIRECT`-only config.
 
 ---
 
@@ -319,13 +339,13 @@ Paste a node URI (`vless://...`) into the input, press Enter or click **+ Add**.
 
 ### Bulk Import
 
-Click **Bulk Import** to open the import modal. Supports:
+Paste one or more URIs into the add textarea:
 
 - Multi-line paste, one URI per line
 - Pipe `|` or newline-separated
 - Base64-encoded subscription content (auto-detected and decoded)
 
-Click Import; duplicates are skipped automatically.
+Click **+ Add**; duplicates are skipped automatically.
 
 ### Export JSON
 
@@ -384,10 +404,10 @@ Each entry contains:
 | `logout` | INFO | Session ended |
 | `sub` | INFO | Subscription accessed |
 | `nodes-save` | INFO | Nodes updated |
-| `token-create` | INFO | Scoped token created |
-| `token-update` | INFO | Scoped token modified |
+| `token-create` | INFO | Token created (local/pool/dedicated) |
+| `token-update` | INFO | Token modified |
 | `token-rotate` | INFO | Token rotated |
-| `token-delete` | INFO | Scoped token deleted |
+| `token-delete` | INFO | Token deleted |
 | `export-momo` | INFO | Momo config exported |
 | `export-kernel` | INFO | Kernel config exported |
 | `export-json` | INFO | Sing-box JSON exported |

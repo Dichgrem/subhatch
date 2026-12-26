@@ -114,4 +114,5 @@ Subhatch works without a public domain or TLS certificate:
   - Cloudflare Workers uses `CF-Connecting-IP`.
 - Reverse proxy on the same host (nginx/caddy): forward `Host`, `X-Forwarded-Proto`, `X-Forwarded-For`; no domain is required if you use the proxy's IP:port.
 - `data.json` stores the admin password hash, session tokens, subscription tokens and upstream URLs. The Node adapter creates it with mode `0600`; keep it on a protected volume and never commit it.
+- Plain HTTP means tokens in `/sub?token=...` and config export URLs travel in clear text on the LAN. Restrict network/source access, avoid logging query strings in reverse proxies, rotate tokens if exposed, and use an internal self-signed TLS proxy when possible. The UI sends `Cache-Control: no-store` (including for HTML) to avoid stale pages.
 - Upstream SSRF guard blocks literal private/reserved IP addresses. For intranet upstream subscriptions (e.g. `http://192.168.x.x/...`), this guard intentionally rejects them; place subscriptions behind a public/controlled endpoint or review the security tradeoff before changing the guard.

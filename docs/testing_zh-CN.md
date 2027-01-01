@@ -1,6 +1,6 @@
 # 测试
 
-196 项自动化测试，使用 Node.js 内置的 `node:test` + `node:assert`。零依赖。
+197 项自动化测试，使用 Node.js 内置的 `node:test` + `node:assert`。零依赖。
 
 ## 快速开始
 

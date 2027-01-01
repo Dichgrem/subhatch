@@ -1,7 +1,9 @@
+import { FLAGS_CSS } from "./flags.js";
 import { FONTS_CSS } from "./fonts.js";
 
 export const CSS = `<style>
 ${FONTS_CSS}
+${FLAGS_CSS}
 
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 

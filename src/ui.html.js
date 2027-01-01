@@ -685,6 +685,32 @@ function escHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+function flagHtml(code) {
+  const upper = String(code || '').toUpperCase();
+  if (!/^[A-Z]{2}$/.test(upper) || upper === 'ZZ') return '';
+  return '<span class="flag flag-' + upper.toLowerCase() + '" aria-hidden="true"></span>';
+}
+
+function flagEl(code) {
+  const upper = String(code || '').toUpperCase();
+  if (!/^[A-Z]{2}$/.test(upper) || upper === 'ZZ') return null;
+  const span = document.createElement('span');
+  span.className = 'flag flag-' + upper.toLowerCase();
+  span.setAttribute('aria-hidden', 'true');
+  return span;
+}
+
+function stripFlagEmoji(name) {
+  const raw = String(name || '');
+  let out = '';
+  for (const ch of raw) {
+    const cp = ch.codePointAt(0);
+    if (cp >= 0x1f1e6 && cp <= 0x1f1ff) continue;
+    out += ch;
+  }
+  return out.trim() || raw;
+}
+
 // ── Client export groups ──
 function upstreamLabel(u) {
   if (u.name) return u.name;
@@ -909,7 +935,7 @@ function renderTokens() {
     const nodes = config.nodes || [];
     const count = config.resolvedCount != null ? config.resolvedCount : (kind === 'nodes' ? nodes.length : (kind === 'dedicated' ? 1 : 0));
     const tokenUrl = subUrl ? \`\${new URL(subUrl).origin}/sub?token=\${encodeURIComponent(token)}\` : '';
-    const country = config.country ? \`<span class="token-country">\${escHtml(config.country)}</span>\` : '';
+    const country = config.country ? '<span class="token-country">' + flagHtml(config.country) + ' ' + escHtml(config.country) + '</span>' : '';
     const owner = config.owner ? \`<span class="token-owner" title="\${escHtml(config.owner)}">\${escHtml(config.owner)}</span>\` : '';
     const remark = config.remark ? \`<span class="token-remark" title="\${escHtml(config.remark)}">\${escHtml(config.remark)}</span>\` : '';
     const editBtn = kind === 'nodes'
@@ -1127,7 +1153,7 @@ function populateCreateCountries(selected) {
   const el = document.getElementById('new-token-country');
   const opts = [['', t('tokenCreate.countryAll')]];
   for (const c of countries) {
-    opts.push([c.code, \`\${c.flag || ''}\${c.label || c.code} (\${c.free != null ? c.free + '/' : ''}\${c.count || 0})\`]);
+    opts.push([c.code, c.code + ' ' + (c.label || c.code) + ' (' + (c.free != null ? c.free + '/' : '') + (c.count || 0) + ')']);
   }
   fillSelect(el, opts, selected || '');
 }
@@ -1169,9 +1195,9 @@ async function loadDedicatedNodeOptions(sourceHash, selectedNode) {
     return;
   }
   fillSelect(el, nodes.map(n => {
-    const where = n.country?.flag ? n.country.flag + ' ' + (n.country.label || n.country.code) + ' · ' : '';
+    const where = n.country?.code ? n.country.code + ' ' + (n.country.label || n.country.code) + ' · ' : '';
     const occ = n.status === 'assigned' ? ' · ' + (n.assignedTo?.owner || t('inventory.statusAssigned')) : '';
-    return [n.nodeName, where + n.nodeName + occ];
+    return [n.nodeName, where + stripFlagEmoji(n.nodeName) + occ];
   }), selectedNode || nodes[0].nodeName);
 }
 
@@ -1620,7 +1646,10 @@ function renderCountrySummary(unknown) {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'country-chip';
-    chip.textContent = \`\${c.flag || ''} \${c.label || c.code} \${c.free != null ? '· ' + c.free : ''}/\${c.count || 0}\`;
+    chip.textContent = '';
+    const flag = flagEl(c.code);
+    if (flag) chip.appendChild(flag);
+    chip.appendChild(document.createTextNode(' ' + (c.label || c.code) + ' ' + (c.free != null ? '· ' + c.free : '') + '/' + (c.count || 0)));
     chip.title = t('inventory.countryChipTitle', { free: c.free || 0, total: c.count || 0 });
     chip.addEventListener('click', () => {
       const sel = document.getElementById('up-node-country');
@@ -1654,7 +1683,7 @@ function renderInventoryFilters() {
     const prev = countrySel.value;
     const opts = ['<option value="">' + escHtml(t('inventory.allCountries')) + '</option>'];
     for (const c of countries) {
-      opts.push(\`<option value="\${escHtml(c.code)}">\${escHtml((c.flag || '') + ' ' + (c.label || c.code))}</option>\`);
+      opts.push(\`<option value="\${escHtml(c.code)}">\${escHtml(c.code + ' ' + (c.label || c.code))}</option>\`);
     }
     opts.push('<option value="ZZ">' + escHtml(t('inventory.unknownCountry')) + '</option>');
     countrySel.innerHTML = opts.join('');
@@ -1713,8 +1742,11 @@ function renderInventoryList() {
     main.className = 'inventory-main';
     const title = document.createElement('div');
     title.className = 'inventory-name';
-    title.textContent = \`\${n.country?.flag || ''} \${n.nodeName} · \${n.country?.label || t('inventory.unknownCountry')}\`;
-    title.title = n.nodeName;
+    title.textContent = '';
+    const flag = flagEl(n.country?.code);
+    if (flag) title.appendChild(flag);
+    title.appendChild(document.createTextNode(' ' + stripFlagEmoji(n.nodeName) + ' · ' + (n.country?.label || t('inventory.unknownCountry'))));
+    title.title = stripFlagEmoji(n.nodeName);
     const meta = document.createElement('div');
     meta.className = 'inventory-meta';
     const parts = [n.sourceName || n.sourceHash, n.protocol || ''].filter(Boolean);

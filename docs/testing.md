@@ -1,6 +1,6 @@
 # Testing
 
-196 automated tests using Node.js built-in `node:test` + `node:assert`. Zero dependencies.
+197 automated tests using Node.js built-in `node:test` + `node:assert`. Zero dependencies.
 
 ## Quick Start
 

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 
 const { HTML_PAGE } = await import("../../src/ui.html.js");
 const { CSS } = await import("../../src/css.js");
+const { FLAGS_CSS } = await import("../../src/flags.js");
 
 const TABS = [
 	"subscription",
@@ -96,5 +97,15 @@ describe("UI shell", () => {
 		assert.ok(HTML_PAGE.includes('id="up-node-list"'));
 		assert.ok(HTML_PAGE.includes('id="token-create-bg"'));
 		assert.ok(HTML_PAGE.includes("openCreateTokenModal"));
+	});
+
+	it("renders self-hosted SVG country flags instead of emoji", () => {
+		assert.ok(FLAGS_CSS.includes(".flag-jp"));
+		assert.ok(FLAGS_CSS.includes(".flag-us"));
+		assert.ok(FLAGS_CSS.includes("data:image/svg+xml;base64,"));
+		assert.ok(CSS.includes(".flag-jp"));
+		assert.ok(HTML_PAGE.includes("function flagEl"));
+		assert.ok(HTML_PAGE.includes("stripFlagEmoji"));
+		assert.ok(!HTML_PAGE.includes("c.flag || ''"));
 	});
 });
